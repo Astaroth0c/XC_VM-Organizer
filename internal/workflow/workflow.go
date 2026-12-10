@@ -62,18 +62,69 @@ func asNetError(e error,n *net.Error)bool{for e!=nil{if x,ok:=e.(net.Error);ok{*
 type manifestPackage struct{Category string `json:"category"`;Part int `json:"part"`;Entries int `json:"entries"`;Bytes int `json:"bytes"`;File string `json:"file"`}
 type Manifest struct{PlaylistID int64 `json:"playlistId"`;GeneratedAt string `json:"generatedAt"`;MaxBytes int `json:"maxBytes"`;Formats []string `json:"formats"`;Packages []manifestPackage `json:"packages"`}
 type streamRow struct{name,url,group,extinf,tags string}
-func ExportPackages(ctx context.Context,db *sql.DB,playlistID int64,dest string,maxBytes int64)(int,error){
- if maxBytes<=0{maxBytes=10*1024*1024};if maxBytes>10*1024*1024{return 0,fmt.Errorf("limite máximo permitido: 10 MiB")};if filepath.Ext(dest)==""{dest+=".zip"}
- rows,e:=db.QueryContext(ctx,"SELECT name,url,group_title,raw_extinf,extra_tags FROM streams WHERE playlist_id=? ORDER BY group_title COLLATE NOCASE,position",playlistID);if e!=nil{return 0,e};defer rows.Close()
- zf,e:=os.Create(dest);if e!=nil{return 0,e};zw:=zip.NewWriter(zf);manifest:=Manifest{PlaylistID:playlistID,GeneratedAt:time.Now().Format(time.RFC3339),MaxBytes:int(maxBytes),Formats:[]string{"m3u","m3u_plus"}}
- type part struct{cat string;index int;simple,plus strings.Builder;entries int;bytes int}
- current:=part{cat:""};packages:=[]part{};flush:=func(){if current.entries>0{packages=append(packages,current)}}
- for rows.Next(){var s streamRow;if e=rows.Scan(&s.name,&s.url,&s.group,&s.extinf,&s.tags);e!=nil{zw.Close();zf.Close();return 0,e};cat:=s.group;if cat==""{cat="Sem categoria"}
-  simpleEntry:=fmt.Sprintf("#EXTINF:-1,%s\n%s\n",s.name,s.url);plusEntry:=s.extinf+"\n";if s.tags!=""{plusEntry+=s.tags+"\n"};plusEntry+=s.url+"\n"
-  entrySize:=len(simpleEntry)+len(plusEntry);if current.entries>0&&(current.cat!=cat||int64(current.bytes+entrySize)>maxBytes){flush();current=part{cat:cat,index:1}};if current.entries==0{current.cat=cat;current.index=1};if int64(entrySize)>maxBytes{zw.Close();zf.Close();return 0,fmt.Errorf("uma entrada excede o limite de 10 MiB: %s",s.name)}
+func ExportPackages(ctx context.Context, db *sql.DB, playlistID int64, dest string, maxBytes int64) (int,error) {
+ if maxBytes<=0 { maxBytes=10*1024*1024 }
+ if maxBytes>10*1024*1024 { return 0,fmt.Errorf("limite máximo permitido: 10 MiB") }
+ if filepath.Ext(dest)=="" { dest+=".zip" }
+ rows,err:=db.QueryContext(ctx,"SELECT name,url,group_title,raw_extinf,extra_tags FROM streams WHERE playlist_id=? ORDER BY group_title COLLATE NOCASE,position",playlistID)
+ if err!=nil{return 0,err}
+ defer rows.Close()
+ zf,err:=os.Create(dest);if err!=nil{return 0,err}
+ zw:=zip.NewWriter(zf)
+ manifest:=Manifest{PlaylistID:playlistID,GeneratedAt:time.Now().Format(time.RFC3339),MaxBytes:int(maxBytes),Formats:[]string{"m3u","m3u_plus"}}
+ type part struct{cat string;simple strings.Builder;plus strings.Builder;entries int;bytes int}
+ current:=part{}
+ partNumbers:=map[string]int{}
+ packageCount:=0
+ writePart:=func()error{
+  if current.entries==0{return nil}
+  partNumbers[current.cat]++
+  packageCount++
+  base:=fmt.Sprintf("%02d_%s_parte_%02d",packageCount,sanitize(current.cat),partNumbers[current.cat])
+  for _,f:=range []struct{ext,data string}{{"m3u",current.simple.String()},{"m3u_plus",current.plus.String()}}{
+   name:=base+"."+f.ext
+   w,e:=zw.Create(name);if e!=nil{return e}
+   if _,e=w.Write([]byte(f.data));e!=nil{return e}
+   manifest.Packages=append(manifest.Packages,manifestPackage{Category:current.cat,Part:partNumbers[current.cat],Entries:current.entries,Bytes:len(f.data),File:name})
+  }
+  current=part{}
+  return nil
+ }
+ fail:=func(e error)(int,error){_ = zw.Close();_ = zf.Close();_ = os.Remove(dest);return 0,e}
+ for rows.Next(){
+  if err=ctx.Err();err!=nil{return fail(err)}
+  var s streamRow
+  if err=rows.Scan(&s.name,&s.url,&s.group,&s.extinf,&s.tags);err!=nil{return fail(err)}
+  cat:=s.group;if cat==""{cat="Sem categoria"}
+  simpleEntry:=fmt.Sprintf("#EXTINF:-1,%s\n%s\n",s.name,s.url)
+  plusEntry:=s.extinf+"\n";if s.tags!=""{plusEntry+=s.tags+"\n"};plusEntry+=s.url+"\n"
+  entrySize:=len(simpleEntry)+len(plusEntry)
+  if int64(entrySize)>maxBytes{return fail(fmt.Errorf("uma entrada excede o limite configurado: %s",s.name))}
+  if current.entries>0&&(current.cat!=cat||int64(current.bytes+entrySize)>maxBytes){
+   if err=writePart();err!=nil{return fail(err)}
+  }
+  if current.entries==0{current.cat=cat}
   current.simple.WriteString(simpleEntry);current.plus.WriteString(plusEntry);current.entries++;current.bytes+=entrySize
- };if e=rows.Err();e!=nil{zw.Close();zf.Close();return 0,e};flush()
- partNumbers:=map[string]int{};for i,p:=range packages{partNumbers[p.cat]++;p.index=partNumbers[p.cat];safe:=sanitize(p.cat);base:=fmt.Sprintf("%02d_%s_parte_%02d",i+1,safe,p.index);for _,f:=range []struct{ext string;data string}{{"m3u",p.simple.String()},{"m3u_plus",p.plus.String()}}{name:=base+"."+f.ext;w,er:=zw.Create(name);if er!=nil{zw.Close();zf.Close();return 0,er};if _,er=w.Write([]byte(f.data));er!=nil{zw.Close();zf.Close();return 0,er};manifest.Packages=append(manifest.Packages,manifestPackage{Category:p.cat,Part:p.index,Entries:p.entries,Bytes:len(f.data),File:name})}}
- raw,_:=json.MarshalIndent(manifest,"","  ");w,e:=zw.Create("manifest.json");if e==nil{_,e=w.Write(raw)};if ce:=zw.Close();e==nil{e=ce};if ce:=zf.Close();e==nil{e=ce};if e!=nil{return 0,e};return len(packages),nil
+ }
+ if err=rows.Err();err!=nil{return fail(err)}
+ if err=writePart();err!=nil{return fail(err)}
+ raw,err:=json.MarshalIndent(manifest,"","  ");if err!=nil{return fail(err)}
+ w,err:=zw.Create("manifest.json");if err!=nil{return fail(err)}
+ if _,err=w.Write(raw);err!=nil{return fail(err)}
+ if err=zw.Close();err!=nil{_ = zf.Close();_ = os.Remove(dest);return 0,err}
+ if err=zf.Close();err!=nil{_ = os.Remove(dest);return 0,err}
+ // Reopen and read every ZIP entry to force CRC verification before reporting success.
+ zr,err:=zip.OpenReader(dest);if err!=nil{_ = os.Remove(dest);return 0,fmt.Errorf("ZIP inválido após geração: %w",err)}
+ for _,file:=range zr.File{
+  if strings.HasSuffix(file.Name,".m3u")||strings.HasSuffix(file.Name,".m3u_plus"){
+   if file.UncompressedSize64>uint64(maxBytes){zr.Close();_ = os.Remove(dest);return 0,fmt.Errorf("arquivo excede o limite de 10 MiB: %s",file.Name)}
+  }
+  rc,e:=file.Open();if e!=nil{zr.Close();_ = os.Remove(dest);return 0,fmt.Errorf("falha ao abrir %s no ZIP: %w",file.Name,e)}
+  _,e=io.Copy(io.Discard,rc);ce:=rc.Close()
+  if e==nil{e=ce}
+  if e!=nil{zr.Close();_ = os.Remove(dest);return 0,fmt.Errorf("falha na verificação de integridade de %s: %w",file.Name,e)}
+ }
+ if err=zr.Close();err!=nil{_ = os.Remove(dest);return 0,err}
+ return packageCount,nil
 }
 func sanitize(s string)string{s=strings.TrimSpace(s);var b strings.Builder;for _,r:=range s{if r>='a'&&r<='z'||r>='A'&&r<='Z'||r>='0'&&r<='9'||r=='-'||r=='_'{b.WriteRune(r)}else if r==' '||r=='.'{b.WriteRune('_')}};v:=strings.Trim(b.String(),"_");if v==""{return "categoria"};if len(v)>60{return v[:60]};return v}
