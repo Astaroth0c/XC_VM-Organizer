@@ -1,7 +1,8 @@
 package main
 
 import (
- "context"\n "errors"
+ "context"
+ "errors"
  "fmt"
  "os"
  "path/filepath"
