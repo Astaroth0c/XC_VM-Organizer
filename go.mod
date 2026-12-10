@@ -2,7 +2,10 @@ module xcvm-organizer
 
 go 1.25.0
 
-require (\n\tgithub.com/wailsapp/wails/v2 v2.17.0\n\tmodernc.org/sqlite v1.38.2\n)
+require (
+	github.com/wailsapp/wails/v2 v2.17.0
+	modernc.org/sqlite v1.38.2
+)
 
 require (
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 // indirect
@@ -35,4 +38,3 @@ require (
 	golang.org/x/text v0.39.0 // indirect
 )
 
-// replace github.com/wailsapp/wails/v2 v2.17.0 => C:\Users\Robinho\go\pkg\mod
