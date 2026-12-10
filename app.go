@@ -12,7 +12,7 @@ import (
  "xcvm-organizer/internal/workflow"
  "github.com/wailsapp/wails/v2/pkg/runtime"
 )
-type App struct { ctx context.Context; store *database.Store; dbPath string; importMu sync.Mutex; importing bool }
+type App struct { ctx context.Context; store *database.Store; dbPath string; importMu sync.Mutex; importing bool; validationMu sync.Mutex; validationCancel context.CancelFunc; validating bool }
 func NewApp()*App{return &App{}}
 func(a *App)startup(ctx context.Context){a.ctx=ctx;s,p,e:=database.Open();if e!=nil{runtime.LogError(ctx,"SQLite: "+e.Error());return};a.store=s;a.dbPath=p;runtime.LogInfo(ctx,"Banco local: "+p)}
 func(a *App)SelectPlaylist()(string,error){return runtime.OpenFileDialog(a.ctx,runtime.OpenDialogOptions{Title:"Selecionar playlist M3U",Filters:[]runtime.FileFilter{{DisplayName:"Playlists M3U",Pattern:"*.m3u;*.m3u8;*.txt"}}})}
@@ -45,8 +45,22 @@ func(a *App)GetStreams(playlistID int64,category,search string,limit,offset int)
 
 func(a *App)StartValidation(playlistID int64)error{
  if a.store==nil{return fmt.Errorf("banco de dados não inicializado")}
- go func(){sum,err:=workflow.Validate(context.Background(),a.store.DB,playlistID,func(s workflow.ValidationSummary){runtime.EventsEmit(a.ctx,"validation:progress",s)});payload:=map[string]interface{}{"summary":sum};if err!=nil{payload["error"]=err.Error()};runtime.EventsEmit(a.ctx,"validation:finished",payload)}()
+ a.validationMu.Lock()
+ if a.validating { a.validationMu.Unlock(); return fmt.Errorf("já existe uma validação em andamento") }
+ ctx,cancel:=context.WithCancel(a.ctx); a.validationCancel=cancel; a.validating=true; a.validationMu.Unlock()
+ go func(){
+  defer func(){a.validationMu.Lock();a.validationCancel=nil;a.validating=false;a.validationMu.Unlock();cancel()}()
+  sum,err:=workflow.Validate(ctx,a.store.DB,playlistID,func(s workflow.ValidationSummary){runtime.EventsEmit(a.ctx,"validation:progress",s)})
+  payload:=map[string]interface{}{"summary":sum}
+  if errors.Is(err,context.Canceled){payload["canceled"]=true}else if err!=nil{payload["error"]=err.Error()}
+  runtime.EventsEmit(a.ctx,"validation:finished",payload)
+ }()
  return nil
+}
+func(a *App)StopValidation()error{
+ a.validationMu.Lock(); defer a.validationMu.Unlock()
+ if !a.validating||a.validationCancel==nil{return fmt.Errorf("não existe validação em andamento")}
+ a.validationCancel(); return nil
 }
 func(a *App)ExportPackages(playlistID int64)(string,int,error){
  if a.store==nil{return "",0,fmt.Errorf("banco de dados não inicializado")}
