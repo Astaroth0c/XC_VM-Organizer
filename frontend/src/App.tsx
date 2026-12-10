@@ -1,194 +1,33 @@
-import { useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import './App.css';
+import { GetDashboard, SelectPlaylist, StartImport } from '../wailsjs/go/main/App';
+import { EventsOn } from '../wailsjs/runtime/runtime';
 
-type NavItem = 'Visão geral' | 'Playlists' | 'Organização' | 'Validação' | 'Pacotes' | 'Exportações';
-
-const navItems: { label: NavItem; icon: string }[] = [
-  { label: 'Visão geral', icon: '▦' },
-  { label: 'Playlists', icon: '▤' },
-  { label: 'Organização', icon: '⌘' },
-  { label: 'Validação', icon: '◉' },
-  { label: 'Pacotes', icon: '▧' },
-  { label: 'Exportações', icon: '⇧' },
-];
-
-function formatBytes(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+type Page='Visão geral'|'Playlists'|'Organização'|'Validação'|'Pacotes'|'Exportações';
+type Dashboard={playlists:number;streams:number;groups:number;databasePath:string};
+type Progress={processedBytes:number;totalBytes:number;streams:number;percent:number};
+const nav:Page[]=['Visão geral','Playlists','Organização','Validação','Pacotes','Exportações'];
+const fmt=(n:number)=>n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB';
+function App(){
+ const [page,setPage]=useState<Page>('Visão geral');
+ const [path,setPath]=useState('');
+ const [busy,setBusy]=useState(false);
+ const [progress,setProgress]=useState<Progress|null>(null);
+ const [message,setMessage]=useState('');
+ const [dashboard,setDashboard]=useState<Dashboard>({playlists:0,streams:0,groups:0,databasePath:''});
+ const refresh=async()=>{try{setDashboard(await GetDashboard())}catch(e){setMessage(String(e))}};
+ useEffect(()=>{refresh();const off1=EventsOn('import:progress',(p:Progress)=>setProgress(p));const off2=EventsOn('import:finished',(r:{status:string;streams:number;error:string})=>{setBusy(false);setProgress(null);setMessage(r.status==='completed'?'Importação concluída: '+r.streams.toLocaleString('pt-BR')+' canais.':'Falha na importação: '+r.error);refresh()});return()=>{off1();off2()}},[]);
+ const choose=async()=>{try{const f=await SelectPlaylist();if(f){setPath(f);setMessage('Arquivo selecionado. Pronto para importar.')}}catch(e){setMessage(String(e))}};
+ const start=async()=>{if(!path)return;try{setBusy(true);setProgress({processedBytes:0,totalBytes:1,streams:0,percent:0});setMessage('Preparando importação...');await StartImport(path)}catch(e){setBusy(false);setProgress(null);setMessage(String(e))}};
+ const desc:Record<Page,string>={'Visão geral':'Gerencie suas listas IPTV em um só lugar.','Playlists':'Playlists importadas e armazenadas localmente.','Organização':'Organização de canais e categorias.','Validação':'Verificação de disponibilidade e integridade dos links.','Pacotes':'Divisão de listas em arquivos menores.','Exportações':'Arquivos M3U e M3U Plus para o XC_VM.'};
+ return <div className="app-shell"><aside className="sidebar"><div className="brand"><div className="brand-mark">X</div><div className="brand-copy"><strong>XC_VM <span>ORGANIZER</span></strong><small>PLAYLIST WORKSPACE</small></div></div><div className="nav-caption">WORKSPACE</div><nav className="main-nav">{nav.map((n,i)=><button key={n} className={`nav-item ${page===n?'active':''}`} onClick={()=>setPage(n)}><span className="nav-icon">{['▦','▤','⌘','◉','▧','⇧'][i]}</span><span>{n}</span>{n==='Playlists'&&<span className="nav-count">{dashboard.playlists}</span>}</button>)}</nav><div className="sidebar-bottom"><div className="sidebar-status"><span className="status-dot"/> Banco SQLite local</div><div className="version-label">XC_VM Organizer <span>v0.2.0</span></div></div></aside>
+ <main className="main-area"><header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <strong>{page}</strong></div><span className="local-pill"><span className="status-dot"/> PROCESSAMENTO LOCAL</span></header><section className="page-content"><div className="page-heading"><div><div className="eyebrow">CENTRAL DE CONTROLE</div><h1>{page}</h1><p>{desc[page]}</p></div><div className="heading-chip">✦ Seu espaço de trabalho</div></div>
+ <div className="stats-grid"><article className="stat-card"><div className="stat-top">PLAYLISTS</div><div className="stat-value">{dashboard.playlists}</div><div className="stat-foot">Listas no banco local</div></article><article className="stat-card"><div className="stat-top">CANAIS IMPORTADOS</div><div className="stat-value">{dashboard.streams.toLocaleString('pt-BR')}</div><div className="stat-foot">Registros armazenados</div></article><article className="stat-card"><div className="stat-top">CATEGORIAS</div><div className="stat-value">{dashboard.groups}</div><div className="stat-foot">Grupos identificados</div></article><article className="stat-card"><div className="stat-top">PACOTES</div><div className="stat-value">—</div><div className="stat-foot">Módulo ainda não implementado</div></article></div>
+ <div className="section-title"><div><h2>Importar playlist</h2><p>O arquivo original não será alterado. Os canais serão gravados em lotes no SQLite.</p></div><span className="step-label">ETAPA 01 • IMPORTAÇÃO REAL</span></div>
+ <section className="dropzone import-zone"><div className="upload-symbol">⇧</div><div className="drop-copy"><h3>{path?path.split(/[\\/]/).pop():'Selecione uma playlist M3U ou M3U8'}</h3><p>{path?'Arquivo selecionado.':'O processamento acontece localmente no seu computador.'}</p><div className="file-types"><span>M3U</span><span>M3U8</span><span>LEITURA EM LOTES</span><span>SQLITE</span></div></div><button className="browse-button" onClick={choose} disabled={busy}>Selecionar arquivo ↗</button></section>
+ <div className="action-row"><button className="primary-action" onClick={start} disabled={!path||busy}>{busy?'Importando...':'Iniciar importação'}</button><button className="secondary-action" onClick={refresh} disabled={busy}>Atualizar indicadores</button></div>
+ {busy&&progress&&<section className="progress-card"><div className="progress-head"><strong>Importação em andamento</strong><span>{progress.percent.toFixed(1)}%</span></div><div className="progress-track"><div className="progress-fill" style={{width:progress.percent+'%'}}/></div><div className="progress-meta"><span>{fmt(progress.processedBytes)} de {fmt(progress.totalBytes)}</span><span>{progress.streams.toLocaleString('pt-BR')} canais processados</span></div></section>}
+ {message&&<div className="message-card">{message}</div>}
+ <div className="bottom-grid"><section className="info-card"><div className="info-card-heading"><span className="mini-icon">⌁</span><h3>Fluxo de trabalho</h3></div><div className="workflow">{['Importar playlist','Organizar canais','Validar links','Gerar pacotes','Exportar para XC_VM'].map((s,i)=><div className="workflow-step" key={s}><span>{String(i+1).padStart(2,'0')}</span>{s}</div>)}</div></section><section className="info-card"><div className="info-card-heading"><span className="mini-icon">◈</span><h3>Banco de dados local</h3></div><div className="limit-row"><span>Motor</span><strong>SQLite + WAL</strong></div><div className="limit-row"><span>Importação</span><strong>Lotes de 500 canais</strong></div><div className="limit-row"><span>Original</span><strong>Preservado</strong></div><div className="limit-note">{dashboard.databasePath||'Preparando banco de dados...'}</div></section></div><footer className="footer-note">XC_VM ORGANIZER <span>•</span> IMPORTAÇÃO LOCAL COM SQLITE</footer></section></main></div>
 }
-
-function App() {
-  const [activePage, setActivePage] = useState<NavItem>('Visão geral');
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
-
-  const acceptFile = (file?: File) => {
-    if (!file) return;
-    const name = file.name.toLowerCase();
-    if (!name.endsWith('.m3u') && !name.endsWith('.m3u8') && !name.endsWith('.txt')) {
-      window.alert('Selecione um arquivo M3U, M3U8 ou TXT.');
-      return;
-    }
-    setSelectedFile(file);
-  };
-
-  const pageDescriptions: Record<NavItem, string> = {
-    'Visão geral': 'Gerencie suas listas IPTV em um só lugar.',
-    Playlists: 'Importe e acompanhe suas listas de reprodução.',
-    Organização: 'Prepare categorias e canais para organizar sua lista.',
-    Validação: 'Verifique disponibilidade e integridade dos links.',
-    Pacotes: 'Divida listas grandes em pacotes menores.',
-    Exportações: 'Gere arquivos M3U e M3U Plus prontos para o XC_VM.',
-  };
-
-  return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-mark">X</div>
-          <div className="brand-copy">
-            <strong>XC_VM <span>ORGANIZER</span></strong>
-            <small>PLAYLIST WORKSPACE</small>
-          </div>
-        </div>
-
-        <div className="nav-caption">WORKSPACE</div>
-        <nav className="main-nav" aria-label="Navegação principal">
-          {navItems.map((item) => (
-            <button
-              className={`nav-item ${activePage === item.label ? 'active' : ''}`}
-              key={item.label}
-              onClick={() => setActivePage(item.label)}
-            >
-              <span className="nav-icon">{item.icon}</span>
-              <span>{item.label}</span>
-              {item.label === 'Playlists' && <span className="nav-count">0</span>}
-            </button>
-          ))}
-        </nav>
-
-        <div className="sidebar-bottom">
-          <div className="sidebar-status"><span className="status-dot" /> Ambiente local</div>
-          <div className="version-label">XC_VM Organizer <span>v0.1.0</span></div>
-        </div>
-      </aside>
-
-      <main className="main-area">
-        <header className="topbar">
-          <div className="breadcrumb">Workspace <span>/</span> <strong>{activePage}</strong></div>
-          <div className="topbar-right"><span className="local-pill"><span className="status-dot" /> PROCESSAMENTO LOCAL</span></div>
-        </header>
-
-        <section className="page-content">
-          <div className="page-heading">
-            <div>
-              <div className="eyebrow">CENTRAL DE CONTROLE</div>
-              <h1>{activePage === 'Visão geral' ? 'Visão geral' : activePage}</h1>
-              <p>{pageDescriptions[activePage]}</p>
-            </div>
-            <div className="heading-chip"><span className="chip-icon">✦</span> Seu espaço de trabalho</div>
-          </div>
-
-          {activePage !== 'Visão geral' && (
-            <div className="coming-panel">
-              <div className="coming-icon">✧</div>
-              <div>
-                <h2>{activePage}</h2>
-                <p>Esta área já está reservada na estrutura do aplicativo. Estamos construindo os módulos por etapas, começando pela importação segura de playlists.</p>
-              </div>
-              <span className="coming-tag">EM DESENVOLVIMENTO</span>
-            </div>
-          )}
-
-          <div className="stats-grid">
-            <article className="stat-card">
-              <div className="stat-top"><span>PLAYLISTS</span><span className="stat-icon purple">▤</span></div>
-              <div className="stat-value">0</div>
-              <div className="stat-foot">Nenhuma lista importada</div>
-            </article>
-            <article className="stat-card">
-              <div className="stat-top"><span>CANAIS</span><span className="stat-icon blue">◉</span></div>
-              <div className="stat-value">0</div>
-              <div className="stat-foot">Aguardando importação</div>
-            </article>
-            <article className="stat-card">
-              <div className="stat-top"><span>VALIDADOS</span><span className="stat-icon green">✓</span></div>
-              <div className="stat-value">0<span className="stat-unit">%</span></div>
-              <div className="stat-foot">Nenhuma validação executada</div>
-            </article>
-            <article className="stat-card">
-              <div className="stat-top"><span>PACOTES</span><span className="stat-icon orange">▧</span></div>
-              <div className="stat-value">0</div>
-              <div className="stat-foot">Limite planejado: 10 MB</div>
-            </article>
-          </div>
-
-          <div className="section-title">
-            <div><h2>Começar uma playlist</h2><p>Selecione um arquivo para preparar a importação.</p></div>
-            <span className="step-label">ETAPA 01 <i /> IMPORTAÇÃO</span>
-          </div>
-
-          <section
-            className={`dropzone ${isDragging ? 'dragging' : ''} ${selectedFile ? 'has-file' : ''}`}
-            onDragOver={(event) => { event.preventDefault(); setIsDragging(true); }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={(event) => { event.preventDefault(); setIsDragging(false); acceptFile(event.dataTransfer.files[0]); }}
-            onClick={() => fileInput.current?.click()}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') fileInput.current?.click(); }}
-          >
-            <input
-              ref={fileInput}
-              className="file-input"
-              type="file"
-              accept=".m3u,.m3u8,.txt"
-              onChange={(event) => acceptFile(event.target.files?.[0])}
-            />
-            <div className="upload-symbol">{selectedFile ? '✓' : '↑'}</div>
-            <div className="drop-copy">
-              <h3>{selectedFile ? selectedFile.name : 'Arraste sua playlist para cá'}</h3>
-              <p>{selectedFile ? `${formatBytes(selectedFile.size)} · Arquivo selecionado` : 'ou clique para procurar no seu computador'}</p>
-              <div className="file-types"><span>M3U</span><span>M3U8</span><span>TXT</span><span>ARQUIVOS GRANDES</span></div>
-            </div>
-            <button className="browse-button" type="button" onClick={(event) => { event.stopPropagation(); fileInput.current?.click(); }}>
-              {selectedFile ? 'Trocar arquivo' : 'Selecionar arquivo'} <span>↗</span>
-            </button>
-          </section>
-
-          {selectedFile && (
-            <div className="selected-notice">
-              <span className="notice-check">✓</span>
-              <div><strong>Arquivo pronto para a próxima etapa</strong><small>Apenas a seleção foi feita. A leitura e gravação no banco de dados ainda serão implementadas.</small></div>
-              <button onClick={() => setSelectedFile(null)}>Remover</button>
-            </div>
-          )}
-
-          <div className="bottom-grid">
-            <section className="info-card">
-              <div className="info-card-heading"><span className="mini-icon">⌁</span><h3>Fluxo de trabalho</h3></div>
-              <div className="workflow">
-                {['Importar playlist', 'Organizar canais', 'Validar links', 'Gerar pacotes', 'Exportar para XC_VM'].map((step, index) => (
-                  <div className="workflow-step" key={step}><span>{String(index + 1).padStart(2, '0')}</span>{step}</div>
-                ))}
-              </div>
-            </section>
-            <section className="info-card limits-card">
-              <div className="info-card-heading"><span className="mini-icon">◈</span><h3>Configuração de pacotes</h3></div>
-              <div className="limit-row"><span>Divisão</span><strong>Por categoria e tamanho</strong></div>
-              <div className="limit-row"><span>Tamanho máximo</span><strong>10 MB por arquivo</strong></div>
-              <div className="limit-row"><span>Formatos de saída</span><strong>M3U + M3U Plus</strong></div>
-              <div className="limit-note">A playlist original será preservada.</div>
-            </section>
-          </div>
-          <footer className="footer-note">XC_VM ORGANIZER <span>•</span> FERRAMENTA LOCAL PARA PLAYLISTS IPTV</footer>
-        </section>
-      </main>
-    </div>
-  );
-}
-
 export default App;
