@@ -9,6 +9,7 @@ import (
  "sync"
  "xcvm-organizer/internal/database"
  "xcvm-organizer/internal/importer"
+ "xcvm-organizer/internal/workflow"
  "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 type App struct { ctx context.Context; store *database.Store; dbPath string; importMu sync.Mutex; importing bool }
@@ -41,3 +42,23 @@ func percent(done,total int64)float64{if total<=0{return 0};p:=float64(done)*100
 func(a *App)GetPlaylists()([]database.Playlist,error){if a.store==nil{return nil,fmt.Errorf("banco de dados não inicializado")};return a.store.Playlists()}
 func(a *App)GetCategories(playlistID int64)([]database.Category,error){if a.store==nil{return nil,fmt.Errorf("banco de dados não inicializado")};return a.store.Categories(playlistID)}
 func(a *App)GetStreams(playlistID int64,category,search string,limit,offset int)(database.StreamPage,error){if a.store==nil{return database.StreamPage{},fmt.Errorf("banco de dados não inicializado")};return a.store.Streams(playlistID,category,search,limit,offset)}
+
+func(a *App)StartValidation(playlistID int64)error{
+ if a.store==nil{return fmt.Errorf("banco de dados não inicializado")}
+ go func(){sum,err:=workflow.Validate(context.Background(),a.store.DB,playlistID,func(s workflow.ValidationSummary){runtime.EventsEmit(a.ctx,"validation:progress",s)});payload:=map[string]interface{}{"summary":sum};if err!=nil{payload["error"]=err.Error()};runtime.EventsEmit(a.ctx,"validation:finished",payload)}()
+ return nil
+}
+func(a *App)ExportPackages(playlistID int64)(string,int,error){
+ if a.store==nil{return "",0,fmt.Errorf("banco de dados não inicializado")}
+ dest,err:=runtime.SaveFileDialog(a.ctx,runtime.SaveDialogOptions{Title:"Salvar pacotes M3U/M3U Plus",DefaultFilename:"xcvm-pacotes.zip",Filters:[]runtime.FileFilter{{DisplayName:"Arquivo ZIP",Pattern:"*.zip"}}})
+ if err!=nil||dest==""{return "",0,err}
+ count,err:=workflow.ExportPackages(context.Background(),a.store.DB,playlistID,dest,10*1024*1024);if err!=nil{return "",0,err}
+ return dest,count,nil
+}
+func(a *App)GetValidationSummary(playlistID int64)(map[string]int64,error){
+ if a.store==nil{return nil,fmt.Errorf("banco de dados não inicializado")}
+ out:=map[string]int64{"active":0,"inactive":0,"indeterminate":0,"unchecked":0}
+ rows,err:=a.store.DB.Query("SELECT status,COUNT(*) FROM validation_results vr JOIN streams s ON s.id=vr.stream_id WHERE s.playlist_id=? GROUP BY status",playlistID);if err!=nil{return nil,err};defer rows.Close()
+ for rows.Next(){var status string;var n int64;if err=rows.Scan(&status,&n);err!=nil{return nil,err};switch status{case "ACTIVE":out["active"]=n;case "INACTIVE":out["inactive"]=n;default:out["indeterminate"]+=n}}
+ var total int64;if err=a.store.DB.QueryRow("SELECT COUNT(*) FROM streams WHERE playlist_id=?",playlistID).Scan(&total);err!=nil{return nil,err};out["unchecked"]=total-out["active"]-out["inactive"]-out["indeterminate"];return out,rows.Err()
+}

@@ -90,3 +90,16 @@ h1 { margin-bottom: 7px; font: 600 29px 'Space Grotesk'; letter-spacing: -.8px; 
 .pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:13px;color:#8492ab;font-size:10px}.pagination>div{display:flex;gap:7px}.pagination .secondary-action{padding:8px 11px}
 @media(max-width:900px){.organizer-layout{grid-template-columns:1fr}.category-panel{max-height:210px;border-right:0;border-bottom:1px solid #273149}.category-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}.category-panel h3{grid-column:1/-1}.panel-toolbar{align-items:flex-start;flex-direction:column}.playlist-select{max-width:100%;width:100%}}
 @media(max-width:600px){.search-row{flex-wrap:wrap}.search-row input{flex-basis:100%}.pagination{align-items:flex-start;flex-direction:column}}
+
+.workflow-actions{display:flex;gap:9px;padding:18px 20px 0;flex-wrap:wrap}.validation-progress{padding:18px 20px;color:#c9d5e9;font-size:11px}.validation-progress .progress-track{margin-top:10px}
+.validation-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:18px 20px}
+.validation-cards article,.package-summary>div{display:flex;flex-direction:column;gap:8px;padding:16px;border:1px solid #303d58;border-radius:8px;background:#17243a}
+.validation-cards small{color:#8796b0;font-size:9px;letter-spacing:.7px}.validation-cards strong{color:#e7edfa;font:600 23px 'Space Grotesk'}
+.module-note{margin:0;padding:4px 20px 20px;color:#8998b2;font-size:11px;line-height:1.7}
+.package-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:20px}
+.package-summary strong{color:#dcd4ff;font:600 17px 'Space Grotesk'}.package-summary span,.export-format-list span{color:#8d9bb4;font-size:10px}
+.data-panel>.primary-action{margin:0 20px 20px}
+.export-format-list{display:grid;gap:8px;padding:20px}
+.export-format-list>div{display:flex;justify-content:space-between;gap:15px;padding:13px 15px;border:1px solid #2c3953;border-radius:7px;background:#17243a}
+.export-format-list strong{color:#e1e8f6;font-size:11px}
+@media(max-width:700px){.validation-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.package-summary{grid-template-columns:1fr}.export-format-list>div{flex-direction:column}}
