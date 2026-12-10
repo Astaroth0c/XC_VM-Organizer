@@ -11,12 +11,14 @@ Aplicativo desktop para importar, explorar, validar, empacotar e exportar playli
 - [x] Importação sequencial M3U/M3U8 em lotes, sem alterar o original
 - [x] Biblioteca de playlists e consulta paginada de canais
 - [x] Filtro por categoria e pesquisa por nome, URL e TVG ID
-- [x] Validação HTTP com até 20 workers e estados ACTIVE / INACTIVE / INDETERMINATE
+- [x] Validação HTTP em lotes de 500 registros, até 20 workers e estados ACTIVE / INACTIVE / INDETERMINATE
 - [x] Persistência dos resultados da validação
 - [x] Empacotamento por categoria, dividindo arquivos em até 10 MiB
 - [x] Exportação ZIP com M3U, M3U Plus e manifest.json
+- [x] Geração em fluxo, sem manter todos os pacotes na memória
+- [x] Verificação automática do ZIP e CRC de todos os arquivos antes de informar sucesso
 - [ ] Verificação HLS avançada (manifestos e segmentos), análise MPEG-TS e retomada de validações interrompidas
-- [ ] Cancelamento e retomada de tarefas de validação
+- [x] Pausa segura e retomada de validações: resultados são gravados em lotes e canais já verificados são ignorados ao continuar
 - [ ] Testes de carga automatizados com listas de 150 MB, 500 MB e 1 GB
 
 ## Dados locais
