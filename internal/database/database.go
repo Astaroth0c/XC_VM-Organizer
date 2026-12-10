@@ -1,5 +1,14 @@
 package database
-import("database/sql";"fmt";"os";"path/filepath";_ "modernc.org/sqlite")
+
+import (
+ "database/sql"
+ "fmt"
+ "os"
+ "path/filepath"
+ "strings"
+ _ "modernc.org/sqlite"
+)
+
 type Store struct{DB *sql.DB}
 func Open()(*Store,string,error){
  base,e:=os.UserConfigDir();if e!=nil{return nil,"",e};dir:=filepath.Join(base,"XC_VM Organizer");if e=os.MkdirAll(dir,0755);e!=nil{return nil,"",e}
@@ -13,3 +22,10 @@ func Open()(*Store,string,error){
 }
 type Dashboard struct{Playlists int64 `json:"playlists"`;Streams int64 `json:"streams"`;Groups int64 `json:"groups"`;DatabasePath string `json:"databasePath"`}
 func(s *Store)Dashboard(path string)(Dashboard,error){var d Dashboard;d.DatabasePath=path;for q,p:=range map[string]*int64{"SELECT COUNT(*) FROM playlists":&d.Playlists,"SELECT COUNT(*) FROM streams":&d.Streams,"SELECT COUNT(DISTINCT group_title) FROM streams WHERE group_title<>''":&d.Groups}{if e:=s.DB.QueryRow(q).Scan(p);e!=nil{return d,e}};return d,nil}
+type Playlist struct{ID int64 `json:"id"`;Name string `json:"name"`;SourcePath string `json:"sourcePath"`;FileSize int64 `json:"fileSize"`;ImportedAt string `json:"importedAt"`;StreamCount int64 `json:"streamCount"`}
+type Category struct{Title string `json:"title"`;Count int64 `json:"count"`}
+type Stream struct{ID int64 `json:"id"`;Position int `json:"position"`;Name string `json:"name"`;URL string `json:"url"`;GroupTitle string `json:"groupTitle"`;TVGID string `json:"tvgId"`;TVGName string `json:"tvgName"`;TVGLogo string `json:"tvgLogo"`}
+type StreamPage struct{Items []Stream `json:"items"`;Total int64 `json:"total"`;Limit int `json:"limit"`;Offset int `json:"offset"`}
+func(s *Store)Playlists()([]Playlist,error){rows,e:=s.DB.Query("SELECT id,name,source_path,file_size,imported_at,stream_count FROM playlists ORDER BY id DESC");if e!=nil{return nil,e};defer rows.Close();out:=[]Playlist{};for rows.Next(){var p Playlist;if e=rows.Scan(&p.ID,&p.Name,&p.SourcePath,&p.FileSize,&p.ImportedAt,&p.StreamCount);e!=nil{return nil,e};out=append(out,p)};return out,rows.Err()}
+func(s *Store)Categories(playlistID int64)([]Category,error){q:=`SELECT CASE WHEN group_title='' THEN '(Sem categoria)' ELSE group_title END AS title,COUNT(*) FROM streams`;args:=[]any{};if playlistID>0{q+=" WHERE playlist_id=?";args=append(args,playlistID)};q+=" GROUP BY group_title ORDER BY COUNT(*) DESC,title COLLATE NOCASE";rows,e:=s.DB.Query(q,args...);if e!=nil{return nil,e};defer rows.Close();out:=[]Category{};for rows.Next(){var c Category;if e=rows.Scan(&c.Title,&c.Count);e!=nil{return nil,e};out=append(out,c)};return out,rows.Err()}
+func(s *Store)Streams(playlistID int64,category,search string,limit,offset int)(StreamPage,error){if limit<1||limit>250{limit=100};if offset<0{offset=0};where:=[]string{"playlist_id=?"};args:=[]any{playlistID};if category!=""{if category=="(Sem categoria)"{where=append(where,"group_title=''")}else{where=append(where,"group_title=?");args=append(args,category)}};if strings.TrimSpace(search)!=""{where=append(where,"(name LIKE ? OR url LIKE ? OR tvg_id LIKE ?)");v:="%"+strings.TrimSpace(search)+"%";args=append(args,v,v,v)};clause:=" WHERE "+strings.Join(where," AND ");var total int64;if e:=s.DB.QueryRow("SELECT COUNT(*) FROM streams"+clause,args...).Scan(&total);e!=nil{return StreamPage{},e};query:="SELECT id,position,name,url,group_title,tvg_id,tvg_name,tvg_logo FROM streams"+clause+" ORDER BY position LIMIT ? OFFSET ?";args=append(args,limit,offset);rows,e:=s.DB.Query(query,args...);if e!=nil{return StreamPage{},e};defer rows.Close();items:=[]Stream{};for rows.Next(){var x Stream;if e=rows.Scan(&x.ID,&x.Position,&x.Name,&x.URL,&x.GroupTitle,&x.TVGID,&x.TVGName,&x.TVGLogo);e!=nil{return StreamPage{},e};items=append(items,x)};if e=rows.Err();e!=nil{return StreamPage{},e};return StreamPage{Items:items,Total:total,Limit:limit,Offset:offset},nil}
