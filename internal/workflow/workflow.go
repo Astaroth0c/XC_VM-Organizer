@@ -5,7 +5,8 @@ import (
  "context"
  "database/sql"
  "encoding/json"
- "fmt"\n "io"
+ "fmt"
+ "io"
  "net"
  "net/http"
  "net/url"
@@ -96,8 +97,13 @@ func ExportPackages(ctx context.Context, db *sql.DB, playlistID int64, dest stri
   var s streamRow
   if err=rows.Scan(&s.name,&s.url,&s.group,&s.extinf,&s.tags);err!=nil{return fail(err)}
   cat:=s.group;if cat==""{cat="Sem categoria"}
-  simpleEntry:=fmt.Sprintf("#EXTINF:-1,%s\n%s\n",s.name,s.url)
-  plusEntry:=s.extinf+"\n";if s.tags!=""{plusEntry+=s.tags+"\n"};plusEntry+=s.url+"\n"
+  simpleEntry:=fmt.Sprintf("#EXTINF:-1,%s
+%s
+",s.name,s.url)
+  plusEntry:=s.extinf+"
+";if s.tags!=""{plusEntry+=s.tags+"
+"};plusEntry+=s.url+"
+"
   entrySize:=len(simpleEntry)+len(plusEntry)
   if int64(entrySize)>maxBytes{return fail(fmt.Errorf("uma entrada excede o limite configurado: %s",s.name))}
   if current.entries>0&&(current.cat!=cat||int64(current.bytes+entrySize)>maxBytes){
