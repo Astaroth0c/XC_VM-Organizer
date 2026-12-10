@@ -8,7 +8,8 @@ import (
  "strings"
  "sync"
  "xcvm-organizer/internal/database"
- "xcvm-organizer/internal/importer"\n "xcvm-organizer/internal/workflow"
+ "xcvm-organizer/internal/importer"
+ "xcvm-organizer/internal/workflow"
  "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 type App struct { ctx context.Context; store *database.Store; dbPath string; importMu sync.Mutex; importing bool }
