@@ -37,3 +37,7 @@ func(a *App)runImport(path string,playlistID,jobID,fileSize int64){
  runtime.EventsEmit(a.ctx,"import:finished",map[string]interface{}{"jobId":jobID,"status":status,"streams":imported,"error":message})
 }
 func percent(done,total int64)float64{if total<=0{return 0};p:=float64(done)*100/float64(total);if p>100{return 100};return p}
+
+func(a *App)GetPlaylists()([]database.Playlist,error){if a.store==nil{return nil,fmt.Errorf("banco de dados não inicializado")};return a.store.Playlists()}
+func(a *App)GetCategories(playlistID int64)([]database.Category,error){if a.store==nil{return nil,fmt.Errorf("banco de dados não inicializado")};return a.store.Categories(playlistID)}
+func(a *App)GetStreams(playlistID int64,category,search string,limit,offset int)(database.StreamPage,error){if a.store==nil{return database.StreamPage{},fmt.Errorf("banco de dados não inicializado")};return a.store.Streams(playlistID,category,search,limit,offset)}
