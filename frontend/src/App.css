@@ -68,3 +68,25 @@ h1 { margin-bottom: 7px; font: 600 29px 'Space Grotesk'; letter-spacing: -.8px; 
 .progress-head,.progress-meta { display:flex; justify-content:space-between; gap:12px; color:#cbd5e8; font-size:11px; }.progress-head span { color:#b5a2ff; font-weight:700; }
 .progress-track { height:8px; margin:12px 0 8px; overflow:hidden; border-radius:8px; background:#27334b; }.progress-fill { height:100%; border-radius:8px; background:linear-gradient(90deg,#7259d1,#a58eff); transition:width .2s; }
 .progress-meta { color:#8492ab; font-size:10px; }.message-card { color:#b9c7dc; font-size:11px; line-height:1.5; overflow-wrap:anywhere; }
+
+.data-panel{border:1px solid #273149;border-radius:11px;background:#131c2e;overflow:hidden}
+.panel-toolbar{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:19px 21px;border-bottom:1px solid #273149}
+.panel-toolbar h2{margin:0 0 5px;font:600 16px 'Space Grotesk';color:#e8ecf6}.panel-toolbar p{margin:0;color:#8491aa;font-size:11px}
+.table-wrap{width:100%;overflow:auto}.data-table{width:100%;border-collapse:collapse;text-align:left;font-size:11px;white-space:nowrap}
+.data-table th{padding:12px 15px;background:#172238;color:#8996ae;font-size:9px;letter-spacing:.8px;text-transform:uppercase;font-weight:700}
+.data-table td{padding:12px 15px;border-top:1px solid #263149;color:#aebbd0;max-width:320px}
+.data-table tbody tr:hover{background:#19253a}.data-table td strong{display:block;color:#e2e8f4;font-weight:600}.sub-cell{display:block;max-width:260px;margin-top:4px;overflow:hidden;color:#71809a;font-size:9px;text-overflow:ellipsis}
+.table-action{padding:7px 10px;border:1px solid #51447e;border-radius:6px;background:#292348;color:#c5b7ff;font-size:10px;cursor:pointer}.table-action:hover{background:#39305e}
+.empty-state{padding:45px 15px;text-align:center;color:#8190aa;font-size:12px}
+.playlist-select{max-width:300px;padding:9px 12px;border:1px solid #36415c;border-radius:7px;background:#19243a;color:#e3e9f5;font-size:11px}
+.organizer-layout{display:grid;grid-template-columns:245px minmax(0,1fr);min-height:550px}
+.category-panel{max-height:690px;overflow:auto;padding:15px 12px;border-right:1px solid #273149}
+.category-panel h3{display:flex;justify-content:space-between;margin:0 5px 12px;color:#e0e6f2;font:600 12px 'Space Grotesk'}.category-panel h3 span{color:#9f8af1}
+.category-button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:9px 9px;margin-bottom:3px;border:1px solid transparent;border-radius:6px;background:transparent;color:#9eabc1;text-align:left;font-size:10px;cursor:pointer}
+.category-button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.category-button b{color:#7788a4;font-size:9px;font-weight:500}
+.category-button:hover{background:#1a2840;color:#fff}.category-button.selected{border-color:#4b4076;background:#2a2448;color:#e5ddff}.category-button.selected b{color:#c3b2ff}
+.channel-panel{min-width:0;padding:16px}.search-row{display:flex;gap:8px;margin-bottom:12px}.search-row input{min-width:80px;flex:1;padding:10px 12px;border:1px solid #34415c;border-radius:7px;outline:none;background:#0f192b;color:#e5ebf7;font:11px 'DM Sans'}.search-row input:focus{border-color:#806bd0}.results-caption{margin-bottom:9px;color:#8492ab;font-size:10px}
+.channels-table td{max-width:230px}.channels-table .url-cell{max-width:230px;overflow:hidden;text-overflow:ellipsis;color:#8395b4}
+.pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:13px;color:#8492ab;font-size:10px}.pagination>div{display:flex;gap:7px}.pagination .secondary-action{padding:8px 11px}
+@media(max-width:900px){.organizer-layout{grid-template-columns:1fr}.category-panel{max-height:210px;border-right:0;border-bottom:1px solid #273149}.category-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}.category-panel h3{grid-column:1/-1}.panel-toolbar{align-items:flex-start;flex-direction:column}.playlist-select{max-width:100%;width:100%}}
+@media(max-width:600px){.search-row{flex-wrap:wrap}.search-row input{flex-basis:100%}.pagination{align-items:flex-start;flex-direction:column}}
