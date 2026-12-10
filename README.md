@@ -1,19 +1,36 @@
-# README
+# XC_VM Organizer
 
-## About
+Aplicativo desktop para importar, organizar, validar, dividir e exportar playlists M3U/M3U8 para uso com XC_VM.
 
-This is the official Wails React-TS template.
+## Stack
+- Go + Wails v2
+- React + TypeScript
+- SQLite local com driver Go sem CGO
 
-You can configure the project by editing `wails.json`. More information about the project settings can be found
-here: https://wails.io/docs/reference/project-config
+## Dados locais
+No Windows, o banco é criado em `%APPDATA%\\XC_VM Organizer\\organizer.db`. A playlist original não é alterada.
 
-## Live Development
+## Funcionalidades
+- [x] Interface desktop inicial
+- [x] Seleção nativa de arquivos M3U/M3U8
+- [x] Leitura sequencial em lotes de 500 entradas
+- [x] Persistência de playlists e canais em SQLite/WAL
+- [x] Armazenamento de nome, URL, grupo, atributos TVG, EXTINF e tags extras
+- [x] Indicadores e progresso de importação
+- [ ] Retomada automática de importações interrompidas
+- [ ] Organização, busca e deduplicação assistida
+- [ ] Validação profunda HTTP/HLS
+- [ ] Divisão em pacotes de até 10 MiB
+- [ ] Exportação M3U e M3U Plus
 
-To run in live development mode, run `wails dev` in the project directory. This will run a Vite development
-server that will provide very fast hot reload of your frontend changes. If you want to develop in a browser
-and have access to your Go methods, there is also a dev server that runs on http://localhost:34115. Connect
-to this in your browser, and you can call your Go code from devtools.
+## Desenvolvimento
+No PowerShell, na raiz do projeto:
 
-## Building
-
-To build a redistributable, production mode package, use `wails build`.
+```powershell
+go mod tidy
+go test ./...
+cd frontend
+npm install
+cd ..
+wails dev
+```
