@@ -2,6 +2,10 @@
 
 Aplicativo desktop para importar, explorar, validar, empacotar e exportar playlists M3U/M3U8 para XC_VM.
 
+## Interface
+- Tema PanelX Control opcional (azul-marinho, ciano e verde), com preferência salva localmente
+- Tema clássico preservado e alternável sem afetar os dados
+
 ## Stack
 - Go + Wails v2
 - React + TypeScript
