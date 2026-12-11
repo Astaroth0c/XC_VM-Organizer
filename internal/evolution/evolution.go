@@ -75,6 +75,10 @@ func Init(db *sql.DB) error {
 		pattern TEXT NOT NULL, replacement TEXT NOT NULL DEFAULT '', enabled INTEGER NOT NULL DEFAULT 1,
 		created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 	);
+	CREATE TABLE IF NOT EXISTS duplicate_decisions (
+		kind TEXT NOT NULL, match_key TEXT NOT NULL, canonical_stream_id INTEGER NOT NULL,
+		decided_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(kind,match_key)
+	);
 	CREATE TABLE IF NOT EXISTS validation_history (
 		id INTEGER PRIMARY KEY, stream_id INTEGER NOT NULL, status TEXT NOT NULL,
 		http_status INTEGER NOT NULL DEFAULT 0, detail TEXT NOT NULL DEFAULT '',
@@ -214,3 +218,22 @@ func MarkImportResult(db *sql.DB,playlistID int64,success bool,detail string)err
 	_,err=db.Exec("UPDATE remote_sources SET last_status=?,last_error=?,last_checked_at=? WHERE id=(SELECT source_id FROM source_revisions WHERE playlist_id=? ORDER BY id DESC LIMIT 1)",status,detail,time.Now().Format("2006-01-02 15:04:05"),playlistID)
 	return err
 }
+
+
+type SourceRevision struct { PlaylistID int64 `json:"playlistId"`; Name string `json:"name"`; CreatedAt string `json:"createdAt"`; Status string `json:"status"`; StreamCount int64 `json:"streamCount"` }
+func SourceRevisions(db *sql.DB,sourceID int64)([]SourceRevision,error){
+ rows,err:=db.Query(`SELECT p.id,p.name,r.created_at,r.status,p.stream_count FROM source_revisions r JOIN playlists p ON p.id=r.playlist_id WHERE r.source_id=? ORDER BY r.id DESC`,sourceID)
+ if err!=nil{return nil,err};defer rows.Close();out:=[]SourceRevision{}
+ for rows.Next(){var x SourceRevision;if err=rows.Scan(&x.PlaylistID,&x.Name,&x.CreatedAt,&x.Status,&x.StreamCount);err!=nil{return nil,err};out=append(out,x)}
+ return out,rows.Err()
+}
+func SetDuplicateCanonical(db *sql.DB,kind,key string,streamID int64)error{
+ if kind!="URL"&&kind!="TVG ID"&&kind!="NOME"{return fmt.Errorf("tipo de duplicidade inválido")}
+ var col string;switch kind{case "URL":col="url";case "TVG ID":col="tvg_id";case "NOME":col="name"}
+ var count int
+ if err:=db.QueryRow("SELECT COUNT(*) FROM streams WHERE lower(trim("+col+"))=? AND id=?",strings.ToLower(strings.TrimSpace(key)),streamID).Scan(&count);err!=nil{return err}
+ if count!=1{return fmt.Errorf("o canal escolhido não pertence ao grupo")}
+ _,err:=db.Exec(`INSERT INTO duplicate_decisions(kind,match_key,canonical_stream_id) VALUES(?,?,?) ON CONFLICT(kind,match_key) DO UPDATE SET canonical_stream_id=excluded.canonical_stream_id,decided_at=CURRENT_TIMESTAMP`,kind,strings.ToLower(strings.TrimSpace(key)),streamID)
+ return err
+}
+func GetDuplicateCanonical(db *sql.DB,kind,key string)(int64,error){var id int64;err:=db.QueryRow("SELECT canonical_stream_id FROM duplicate_decisions WHERE kind=? AND match_key=?",kind,strings.ToLower(strings.TrimSpace(key))).Scan(&id);return id,err}
