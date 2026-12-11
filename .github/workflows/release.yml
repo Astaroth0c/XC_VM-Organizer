@@ -1,0 +1,80 @@
+name: Publicar Release Windows
+
+on:
+  push:
+    branches:
+      - feat/panelx-control-theme
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: xcvm-organizer-release
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Compilar e publicar versão para Windows
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Preparar Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar Wails
+        shell: pwsh
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.0
+
+      - name: Compilar aplicativo
+        shell: pwsh
+        run: wails build -platform windows/amd64 -clean
+
+      - name: Preparar pacote simples para download
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-package | Out-Null
+          Copy-Item build/bin/xcvm-organizer.exe release-package/XC_VM-Organizer.exe
+          @'
+          XC_VM Organizer - Windows 64 bits
+
+          COMO INSTALAR
+          1. Extraia este arquivo ZIP para uma pasta de sua preferência.
+          2. Dê dois cliques em XC_VM-Organizer.exe.
+          3. O aplicativo cria e mantém seu banco de dados na pasta de dados do usuário.
+
+          OBSERVAÇÃO
+          Este pacote contém o aplicativo Windows. Não apague a pasta de dados do aplicativo
+          se quiser preservar suas playlists, configurações e histórico.
+          '@ | Set-Content -Encoding UTF8 release-package/LEIA-ME.txt
+          Compress-Archive -Path release-package/* -DestinationPath XC_VM-Organizer-Windows-x64.zip -Force
+
+      - name: Publicar na página Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0-preview.1
+          target_commitish: ${{ github.sha }}
+          name: XC_VM Organizer 0.1.0 - Primeira versão para teste
+          prerelease: true
+          make_latest: false
+          generate_release_notes: true
+          body: |
+            Primeira versão pública de testes do XC_VM Organizer.
+
+            **Download para Windows:** baixe o arquivo XC_VM-Organizer-Windows-x64.zip, extraia e abra XC_VM-Organizer.exe.
+
+            Esta versão reúne a evolução de organização, comparação, validação, fontes remotas, regras, backups, tema PanelX e EPG/XMLTV.
+
+            É uma versão de pré-lançamento. Faça backup dos dados antes de atualizações importantes.
+          files: XC_VM-Organizer-Windows-x64.zip
