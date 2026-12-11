@@ -9,6 +9,7 @@ import (
  "strings"
  "sync"
  "xcvm-organizer/internal/database"
+ playlistcompare "xcvm-organizer/internal/compare"
  "xcvm-organizer/internal/diagnostics"
  "xcvm-organizer/internal/editor"
  "xcvm-organizer/internal/importer"
@@ -97,4 +98,10 @@ func(a *App)BulkSetCategory(playlistID int64,streamIDs []int64,category string)(
 func(a *App)UndoLastStreamOperation(playlistID int64)error{
  if a.store==nil{return fmt.Errorf("banco de dados não inicializado")}
  return editor.UndoLastOperation(a.ctx,a.store.DB,playlistID)
+}
+
+// ComparePlaylists compares two imported revisions without modifying either playlist.
+func(a *App)ComparePlaylists(baseID,candidateID int64)(playlistcompare.Report,error){
+ if a.store==nil{return playlistcompare.Report{},fmt.Errorf("banco de dados não inicializado")}
+ return playlistcompare.Compare(a.ctx,a.store.DB,baseID,candidateID)
 }
