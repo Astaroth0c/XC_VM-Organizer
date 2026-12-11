@@ -28,6 +28,7 @@ type Change struct {
 	OldURL           string   `json:"oldUrl"`
 	NewURL           string   `json:"newUrl"`
 	Details          []string `json:"details"`
+	Ambiguous        bool     `json:"ambiguous"`
 }
 
 type Report struct {
@@ -82,7 +83,7 @@ func Compare(ctx context.Context, db *sql.DB, baseID, candidateID int64) (Report
 		if key == "" {
 			report.Removed++
 			if duplicated(old, baseTVG, candidateTVG, baseURL, candidateURL) { report.Ambiguous++ }
-			add(Change{Kind:"removed", BaseStreamID:old.ID, Name:old.Name, OldURL:old.URL})
+			add(Change{Kind:"removed", BaseStreamID:old.ID, Name:old.Name, OldURL:old.URL, Ambiguous:duplicated(old, baseTVG, candidateTVG, baseURL, candidateURL)})
 			continue
 		}
 		next, ok := candidateByKey[key]
@@ -112,7 +113,7 @@ func Compare(ctx context.Context, db *sql.DB, baseID, candidateID int64) (Report
 		if key != "" && used[key] { continue }
 		report.Added++
 		if duplicated(next, baseTVG, candidateTVG, baseURL, candidateURL) { report.Ambiguous++ }
-		add(Change{Kind:"added", CandidateStreamID:next.ID, Name:next.Name, NewURL:next.URL})
+		add(Change{Kind:"added", CandidateStreamID:next.ID, Name:next.Name, NewURL:next.URL, Ambiguous:duplicated(next, baseTVG, candidateTVG, baseURL, candidateURL)})
 	}
 	return report, nil
 }
@@ -184,6 +185,7 @@ func ApplySelected(ctx context.Context, db *sql.DB, baseID, candidateID int64, c
 		if err := ctx.Err(); err != nil { return applied, err }
 		key := fmt.Sprintf("%s:%d:%d", change.Kind, change.BaseStreamID, change.CandidateStreamID)
 		if seen[key] { continue }; seen[key] = true
+		if change.Ambiguous { return applied, fmt.Errorf("diferenças ambíguas não podem ser aplicadas automaticamente") }
 		switch change.Kind {
 		case "added":
 			if change.BaseStreamID != 0 || change.CandidateStreamID <= 0 { return applied, fmt.Errorf("alteração de inclusão inválida") }
