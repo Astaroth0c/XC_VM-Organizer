@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
-	"time"
 )
 
 type RemoteSource struct {
@@ -129,7 +128,7 @@ func MarkSource(db *sql.DB,id int64,status,detail string) error {
 func LinkRevision(db *sql.DB,sourceID,playlistID int64) error {
 	tx,err:=db.Begin();if err!=nil{return err};defer tx.Rollback()
 	if _,err=tx.Exec("INSERT INTO source_revisions(source_id,playlist_id) VALUES(?,?)",sourceID,playlistID);err!=nil{return err}
-	if _,err=tx.Exec("UPDATE remote_sources SET current_playlist_id=?,last_status='IMPORTANDO',last_error='' WHERE id=?",playlistID,sourceID);err!=nil{return err}
+	if _,err=tx.Exec("UPDATE remote_sources SET current_playlist_id=?,last_status='IMPORTANDO',last_error='',last_checked_at=CURRENT_TIMESTAMP WHERE id=?",playlistID,sourceID);err!=nil{return err}
 	if _,err=tx.Exec("UPDATE playlists SET source_path=? WHERE id=?",fmt.Sprintf("remote://source/%d",sourceID),playlistID);err!=nil{return err}
 	return tx.Commit()
 }
@@ -218,7 +217,7 @@ func MarkImportResult(db *sql.DB,playlistID int64,success bool,detail string)err
 	status:="IMPORTADO";if !success{status="FALHOU"}
 	_,err:=db.Exec("UPDATE source_revisions SET status=? WHERE playlist_id=?",status,playlistID)
 	if err!=nil{return err}
-	_,err=db.Exec("UPDATE remote_sources SET last_status=?,last_error=?,last_checked_at=? WHERE id=(SELECT source_id FROM source_revisions WHERE playlist_id=? ORDER BY id DESC LIMIT 1)",status,detail,time.Now().Format("2006-01-02 15:04:05"),playlistID)
+	_,err=db.Exec("UPDATE remote_sources SET last_status=?,last_error=?,last_checked_at=CURRENT_TIMESTAMP WHERE id=(SELECT source_id FROM source_revisions WHERE playlist_id=? ORDER BY id DESC LIMIT 1)",status,detail,playlistID)
 	return err
 }
 
