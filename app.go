@@ -4,7 +4,7 @@ import (
  "context"
  "encoding/json"
  "errors"
- "fmt"
+ "fmt"\n "io"\n "net/http"\n "time"
  "os"
  "path/filepath"
  "strings"
@@ -12,14 +12,14 @@ import (
  "xcvm-organizer/internal/database"
  playlistcompare "xcvm-organizer/internal/compare"
  "xcvm-organizer/internal/diagnostics"
- "xcvm-organizer/internal/editor"
+ "xcvm-organizer/internal/editor"\n "xcvm-organizer/internal/evolution"
  "xcvm-organizer/internal/importer"
  "xcvm-organizer/internal/workflow"
  "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 type App struct { ctx context.Context; store *database.Store; dbPath string; importMu sync.Mutex; importing bool; validationMu sync.Mutex; validationCancel context.CancelFunc; validating bool }
 func NewApp()*App{return &App{}}
-func(a *App)startup(ctx context.Context){a.ctx=ctx;s,p,e:=database.Open();if e!=nil{runtime.LogError(ctx,"SQLite: "+e.Error());return};a.store=s;a.dbPath=p;runtime.LogInfo(ctx,"Banco local: "+p)}
+func(a *App)startup(ctx context.Context){a.ctx=ctx;s,p,e:=database.Open();if e!=nil{runtime.LogError(ctx,"SQLite: "+e.Error());return};a.store=s;a.dbPath=p;if e=evolution.Init(s.DB);e!=nil{runtime.LogError(ctx,"Evolução SQLite: "+e.Error());return};runtime.LogInfo(ctx,"Banco local: "+p)}
 func(a *App)SelectPlaylist()(string,error){return runtime.OpenFileDialog(a.ctx,runtime.OpenDialogOptions{Title:"Selecionar playlist M3U",Filters:[]runtime.FileFilter{{DisplayName:"Playlists M3U",Pattern:"*.m3u;*.m3u8;*.txt"}}})}
 func(a *App)GetDashboard()(database.Dashboard,error){if a.store==nil{return database.Dashboard{},fmt.Errorf("banco de dados não inicializado")};return a.store.Dashboard(a.dbPath)}
 func(a *App)StartImport(path string)(int64,error){
@@ -40,7 +40,7 @@ func(a *App)runImport(path string,playlistID,jobID,fileSize int64){
  },func(p importer.Progress){runtime.EventsEmit(a.ctx,"import:progress",map[string]interface{}{"jobId":jobID,"processedBytes":p.ProcessedBytes,"totalBytes":p.TotalBytes,"streams":p.Streams,"percent":percent(p.ProcessedBytes,p.TotalBytes)})})
  status:="completed";message:="";if err!=nil{status="failed";message=err.Error()}
  a.store.DB.Exec("UPDATE import_jobs SET status=?,processed_bytes=?,imported_streams=?,error=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",status,fileSize,imported,message,jobID)
- runtime.EventsEmit(a.ctx,"import:finished",map[string]interface{}{"jobId":jobID,"status":status,"streams":imported,"error":message})
+ evolution.MarkImportResult(a.store.DB,playlistID,err==nil,message)\n runtime.EventsEmit(a.ctx,"import:finished",map[string]interface{}{"jobId":jobID,"status":status,"streams":imported,"error":message})
 }
 func percent(done,total int64)float64{if total<=0{return 0};p:=float64(done)*100/float64(total);if p>100{return 100};return p}
 
@@ -116,4 +116,77 @@ func(a *App)ApplyPlaylistChanges(baseID,candidateID int64,changesJSON string)(in
 func(a *App)UndoLastPlaylistUpdate(playlistID int64)error{
  if a.store==nil{return fmt.Errorf("banco de dados não inicializado")}
  return playlistcompare.UndoLastApply(a.ctx,a.store.DB,playlistID)
+}
+
+
+// Remote source manager
+func(a *App)AddRemoteSource(name,rawURL string)(int64,error){if a.store==nil{return 0,fmt.Errorf("banco não inicializado")};return evolution.AddRemoteSource(a.store.DB,name,rawURL)}
+func(a *App)GetRemoteSources()([]evolution.RemoteSource,error){if a.store==nil{return nil,fmt.Errorf("banco não inicializado")};return evolution.ListRemoteSources(a.store.DB)}
+func(a *App)DeleteRemoteSource(id int64)error{if a.store==nil{return fmt.Errorf("banco não inicializado")};return evolution.DeleteRemoteSource(a.store.DB,id)}
+func(a *App)RefreshRemoteSource(id int64)(int64,error){
+ if a.store==nil{return 0,fmt.Errorf("banco não inicializado")}
+ rawURL,err:=evolution.RemoteSourceURL(a.store.DB,id);if err!=nil{return 0,err}
+ if err=evolution.ValidateRemoteURL(rawURL);err!=nil{return 0,err}
+ req,err:=http.NewRequestWithContext(a.ctx,http.MethodGet,rawURL,nil);if err!=nil{return 0,err}
+ req.Header.Set("User-Agent","XC_VM-Organizer/1.0");client:=&http.Client{Timeout:45*time.Second}
+ resp,err:=client.Do(req);if err!=nil{evolution.MarkSource(a.store.DB,id,"FALHOU","Falha de rede ou timeout");return 0,fmt.Errorf("não foi possível baixar a fonte: %w",err)}
+ defer resp.Body.Close()
+ if resp.StatusCode<200||resp.StatusCode>=300{evolution.MarkSource(a.store.DB,id,"FALHOU",fmt.Sprintf("HTTP %d",resp.StatusCode));return 0,fmt.Errorf("a fonte respondeu HTTP %d",resp.StatusCode)}
+ base,err:=os.UserConfigDir();if err!=nil{return 0,err};dir:=filepath.Join(base,"XC_VM Organizer","remote-cache");if err=os.MkdirAll(dir,0755);err!=nil{return 0,err}
+ tmp,err:=os.CreateTemp(dir,"source-*.m3u");if err!=nil{return 0,err}
+ path:=tmp.Name();written,copyErr:=io.Copy(tmp,io.LimitReader(resp.Body,100*1024*1024+1));closeErr:=tmp.Close()
+ if copyErr!=nil{os.Remove(path);return 0,copyErr};if closeErr!=nil{os.Remove(path);return 0,closeErr}
+ if written>100*1024*1024{os.Remove(path);evolution.MarkSource(a.store.DB,id,"FALHOU","Arquivo excede o limite de 100 MiB");return 0,fmt.Errorf("a fonte excede o limite de 100 MiB")}
+ if err=importer.ValidatePlaylist(path);err!=nil{os.Remove(path);evolution.MarkSource(a.store.DB,id,"FALHOU","Resposta não é uma playlist M3U válida");return 0,err}
+ jobID,err:=a.StartImport(path);if err!=nil{os.Remove(path);evolution.MarkSource(a.store.DB,id,"FALHOU",err.Error());return 0,err}
+ var playlistID int64
+ if err=a.store.DB.QueryRow("SELECT playlist_id FROM import_jobs WHERE id=?",jobID).Scan(&playlistID);err!=nil{return 0,err}
+ if err=evolution.LinkRevision(a.store.DB,id,playlistID);err!=nil{return 0,err}
+ return jobID,nil
+}
+
+// Composer, duplicate review, rules and monitoring
+func(a *App)CreatePlaylistCollection(name string,streamIDs []int64)(int64,int,error){if a.store==nil{return 0,0,fmt.Errorf("banco não inicializado")};return evolution.CreateCollection(a.store.DB,name,streamIDs)}
+func(a *App)FindDuplicateStreams(playlistID int64)([]evolution.DuplicateGroup,error){if a.store==nil{return nil,fmt.Errorf("banco não inicializado")};return evolution.FindDuplicates(a.store.DB,playlistID)}
+func(a *App)SaveOrganizerRule(name,field,matchType,pattern,replacement string,enabled bool)(int64,error){if a.store==nil{return 0,fmt.Errorf("banco não inicializado")};return evolution.SaveRule(a.store.DB,evolution.Rule{Name:name,Field:field,MatchType:matchType,Pattern:pattern,Replacement:replacement,Enabled:enabled})}
+func(a *App)GetOrganizerRules()([]evolution.Rule,error){if a.store==nil{return nil,fmt.Errorf("banco não inicializado")};return evolution.ListRules(a.store.DB)}
+func(a *App)DeleteOrganizerRule(id int64)error{if a.store==nil{return fmt.Errorf("banco não inicializado")};return evolution.DeleteRule(a.store.DB,id)}
+func(a *App)PreviewOrganizerRule(playlistID,ruleID int64)(evolution.RulePreview,error){if a.store==nil{return evolution.RulePreview{},fmt.Errorf("banco não inicializado")};return evolution.PreviewRule(a.store.DB,playlistID,ruleID)}
+func(a *App)ApplyOrganizerRule(playlistID,ruleID int64)(int,error){
+ if a.store==nil{return 0,fmt.Errorf("banco não inicializado")}
+ var field,matchType,pattern,replacement string;var enabled int
+ if err:=a.store.DB.QueryRow("SELECT field,match_type,pattern,replacement,enabled FROM organizer_rules WHERE id=?",ruleID).Scan(&field,&matchType,&pattern,&replacement,&enabled);err!=nil{return 0,err}
+ if enabled!=1{return 0,fmt.Errorf("esta regra está desativada")}
+ return editor.ApplyTransform(a.ctx,a.store.DB,playlistID,field,matchType,pattern,replacement)
+}
+func(a *App)GetMonitoringSummary(playlistID int64)(map[string]int64,error){if a.store==nil{return nil,fmt.Errorf("banco não inicializado")};return evolution.MonitoringSummary(a.store.DB,playlistID)}
+
+// Database backup and restore
+func(a *App)CreateDatabaseBackup()(string,error){
+ if a.store==nil{return "",fmt.Errorf("banco não inicializado")}
+ dest,err:=runtime.SaveFileDialog(a.ctx,runtime.SaveDialogOptions{Title:"Salvar backup do XC_VM Organizer",DefaultFilename:"xcvm-backup-"+time.Now().Format("20060102-150405")+".db",Filters:[]runtime.FileFilter{{DisplayName:"Backup SQLite",Pattern:"*.db"}}})
+ if err!=nil||dest==""{return "",err}
+ if _,err=os.Stat(dest);err==nil{return "",fmt.Errorf("já existe um arquivo nesse caminho; escolha outro nome")}
+ if _,err=a.store.DB.Exec("PRAGMA wal_checkpoint(FULL)");err!=nil{return "",err}
+ escaped:=strings.ReplaceAll(dest,"'","''")
+ if _,err=a.store.DB.Exec("VACUUM INTO '"+escaped+"'");err!=nil{return "",err}
+ return dest,nil
+}
+func(a *App)RestoreDatabaseBackup()error{
+ if a.store==nil{return fmt.Errorf("banco não inicializado")}
+ source,err:=runtime.OpenFileDialog(a.ctx,runtime.OpenDialogOptions{Title:"Selecionar backup para restauração",Filters:[]runtime.FileFilter{{DisplayName:"Backup SQLite",Pattern:"*.db"}}})
+ if err!=nil||source==""{return err}
+ if filepath.Clean(source)==filepath.Clean(a.dbPath){return fmt.Errorf("o arquivo selecionado é o próprio banco em uso")}
+ temp:=a.dbPath+".restore";if err=os.Remove(temp);err!=nil&&!os.IsNotExist(err){return err}
+ in,err:=os.Open(source);if err!=nil{return err};out,err:=os.Create(temp);if err!=nil{in.Close();return err}
+ _,copyErr:=io.Copy(out,in);closeIn:=in.Close();closeOut:=out.Close();if copyErr!=nil{return copyErr};if closeIn!=nil{return closeIn};if closeOut!=nil{return closeOut}
+ old:=a.dbPath+".pre-restore";_ = os.Remove(old)
+ if _,err=a.store.DB.Exec("PRAGMA wal_checkpoint(FULL)");err!=nil{os.Remove(temp);return err}
+ if err=a.store.DB.Close();err!=nil{os.Remove(temp);return err}
+ if err=os.Rename(a.dbPath,old);err!=nil{a.store,_,_=database.Open();os.Remove(temp);return err}
+ if err=os.Rename(temp,a.dbPath);err!=nil{_ = os.Rename(old,a.dbPath);a.store,_,_=database.Open();return err}
+ s,p,err:=database.Open();if err!=nil{_ = os.Remove(a.dbPath);_ = os.Rename(old,a.dbPath);a.store,_,_=database.Open();return err}
+ if err=evolution.Init(s.DB);err!=nil{s.DB.Close();return err}
+ a.store=s;a.dbPath=p
+ return nil
 }
