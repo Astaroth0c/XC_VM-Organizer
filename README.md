@@ -1,5 +1,13 @@
 # XC_VM Organizer
 
+## DOWNLOAD PARA WINDOWS
+
+**[CLIQUE AQUI PARA BAIXAR O PROGRAMA](https://github.com/Astaroth0c/XC_VM-Organizer/releases/latest)**
+
+Na página que abrir, procure o arquivo `XC_VM-Organizer-Windows-x64.zip`, baixe, extraia e abra `XC_VM-Organizer.exe`. Não é necessário instalar Go, Node.js ou usar PowerShell.
+
+---
+
 Aplicativo desktop para importar, explorar, validar, empacotar e exportar playlists M3U/M3U8 para XC_VM.
 
 ## Interface
