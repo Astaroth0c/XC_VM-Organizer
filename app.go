@@ -135,6 +135,7 @@ func(a *App)GetRemoteSources()([]evolution.RemoteSource,error){if a.store==nil{r
 func(a *App)DeleteRemoteSource(id int64)error{if a.store==nil{return fmt.Errorf("banco não inicializado")};return evolution.DeleteRemoteSource(a.store.DB,id)}
 func(a *App)RefreshRemoteSource(id int64)(int64,error){
  if a.store==nil{return 0,fmt.Errorf("banco não inicializado")}
+ a.importMu.Lock();busy:=a.importing;a.importMu.Unlock();if busy{return 0,fmt.Errorf("já existe uma importação em andamento")}
  rawURL,err:=evolution.RemoteSourceURL(a.store.DB,id);if err!=nil{return 0,err}
  if err=evolution.ValidateRemoteURL(rawURL);err!=nil{return 0,err}
  req,err:=http.NewRequestWithContext(a.ctx,http.MethodGet,rawURL,nil);if err!=nil{return 0,err}
