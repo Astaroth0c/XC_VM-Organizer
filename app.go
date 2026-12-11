@@ -11,6 +11,7 @@ import (
  "os"
  "path/filepath"
  "strings"
+ "sort"
  "sync"
  "xcvm-organizer/internal/database"
  playlistcompare "xcvm-organizer/internal/compare"
@@ -101,6 +102,7 @@ func(a *App)UpdateStream(playlistID,streamID int64,name,category,tvgID,tvgName,t
 }
 func(a *App)BulkSetCategory(playlistID int64,streamIDs []int64,category string)(int,error){
  if a.store==nil{return 0,fmt.Errorf("banco de dados não inicializado")}
+ if err:=a.automaticBackup();err!=nil{return 0,fmt.Errorf("backup automático falhou; alteração não aplicada: %w",err)}
  return editor.BulkSetCategory(a.ctx,a.store.DB,playlistID,streamIDs,category)
 }
 func(a *App)UndoLastStreamOperation(playlistID int64)error{
@@ -118,6 +120,7 @@ func(a *App)ApplyPlaylistChanges(baseID,candidateID int64,changesJSON string)(in
  if a.store==nil{return 0,fmt.Errorf("banco de dados não inicializado")}
  var changes []playlistcompare.Change
  if err:=json.Unmarshal([]byte(changesJSON),&changes);err!=nil{return 0,fmt.Errorf("lista de alterações inválida: %w",err)}
+ if err:=a.automaticBackup();err!=nil{return 0,fmt.Errorf("backup automático falhou; atualização não aplicada: %w",err)}
  return playlistcompare.ApplySelected(a.ctx,a.store.DB,baseID,candidateID,changes)
 }
 func(a *App)UndoLastPlaylistUpdate(playlistID int64)error{
@@ -167,6 +170,7 @@ func(a *App)ApplyOrganizerRule(playlistID,ruleID int64)(int,error){
  if err:=a.store.DB.QueryRow("SELECT field,match_type,pattern,replacement,enabled FROM organizer_rules WHERE id=?",ruleID).Scan(&field,&matchType,&pattern,&replacement,&enabled);err!=nil{return 0,err}
  if enabled!=1{return 0,fmt.Errorf("esta regra está desativada")}
  if field=="category"{field="group_title"}
+ if err:=a.automaticBackup();err!=nil{return 0,fmt.Errorf("backup automático falhou; regra não aplicada: %w",err)}
  return editor.ApplyTransform(a.ctx,a.store.DB,playlistID,field,matchType,pattern,replacement)
 }
 func(a *App)GetMonitoringSummary(playlistID int64)(map[string]int64,error){if a.store==nil{return nil,fmt.Errorf("banco não inicializado")};return evolution.MonitoringSummary(a.store.DB,playlistID)}
@@ -213,4 +217,20 @@ func(a *App)autoRefreshLoop(){
   if a.store==nil{continue};ids,err:=evolution.AutoUpdateCandidates(a.store.DB);if err!=nil{runtime.LogError(a.ctx,"Autoatualização: "+err.Error());continue}
   for _,id:=range ids{if a.ctx.Err()!=nil{return};if _,err=a.RefreshRemoteSource(id);err!=nil{runtime.LogWarning(a.ctx,"Fonte remota "+fmt.Sprint(id)+": "+err.Error())}}
  }}
+}
+
+func(a *App)automaticBackup()error{
+ if a.store==nil{return fmt.Errorf("banco não inicializado")}
+ dir:=filepath.Join(filepath.Dir(a.dbPath),"backups");if err:=os.MkdirAll(dir,0755);err!=nil{return err}
+ name:="auto-"+time.Now().Format("20060102-150405")+".db";dest:=filepath.Join(dir,name)
+ if _,err:=a.store.DB.Exec("PRAGMA wal_checkpoint(FULL)");err!=nil{return err}
+ escaped:=strings.ReplaceAll(dest,"'","''")
+ if _,err:=a.store.DB.Exec("VACUUM INTO '"+escaped+"'");err!=nil{return err}
+ entries,err:=os.ReadDir(dir);if err!=nil{return err}
+ type backupFile struct{name string;modified time.Time}
+ files:=[]backupFile{}
+ for _,entry:=range entries{if entry.IsDir()||!strings.HasPrefix(entry.Name(),"auto-")||!strings.HasSuffix(entry.Name(),".db"){continue};info,e:=entry.Info();if e==nil{files=append(files,backupFile{entry.Name(),info.ModTime()})}}
+ sort.Slice(files,func(i,j int)bool{return files[i].modified.After(files[j].modified)})
+ for i:=10;i<len(files);i++{_ = os.Remove(filepath.Join(dir,files[i].name))}
+ return nil
 }
