@@ -226,7 +226,7 @@ func MarkImportResult(db *sql.DB,playlistID int64,success bool,detail string)err
 
 type SourceRevision struct { PlaylistID int64 `json:"playlistId"`; Name string `json:"name"`; CreatedAt string `json:"createdAt"`; Status string `json:"status"`; StreamCount int64 `json:"streamCount"` }
 func SourceRevisions(db *sql.DB,sourceID int64)([]SourceRevision,error){
- rows,err:=db.Query(`SELECT p.id,p.name,r.created_at,r.status,p.stream_count FROM source_revisions r JOIN playlists p ON p.id=r.playlist_id WHERE r.source_id=? ORDER BY r.id DESC`,sourceID)
+ rows,err:=db.Query(`SELECT p.id,p.name,r.created_at,r.status,p.stream_count FROM source_revisions r JOIN playlists p ON p.id=r.playlist_id WHERE r.source_id=? AND r.status='IMPORTADO' ORDER BY r.id DESC`,sourceID)
  if err!=nil{return nil,err};defer rows.Close();out:=[]SourceRevision{}
  for rows.Next(){var x SourceRevision;if err=rows.Scan(&x.PlaylistID,&x.Name,&x.CreatedAt,&x.Status,&x.StreamCount);err!=nil{return nil,err};out=append(out,x)}
  return out,rows.Err()
