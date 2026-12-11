@@ -103,7 +103,7 @@ func inspectHLS(ctx context.Context, client *http.Client, resp *http.Response, b
 			return networkResult(err)
 		}
 		if !successCode(r.StatusCode) {
-			return classifyHTTP(r.StatusCode, r.Status)
+			return classifyChildHTTP(r.StatusCode, r.Status)
 		}
 		if !isHLS(r.Header.Get("Content-Type"), data) {
 			return Result{"INDETERMINATE", r.StatusCode, "A variante HLS não retornou um manifesto válido"}
@@ -121,7 +121,7 @@ func inspectHLS(ctx context.Context, client *http.Client, resp *http.Response, b
 			return networkResult(err)
 		}
 		if !successCode(r.StatusCode) {
-			return classifyHTTP(r.StatusCode, r.Status)
+			return classifyChildHTTP(r.StatusCode, r.Status)
 		}
 	}
 	segmentURL, resolveErr := resolveURL(base, segment)
@@ -131,7 +131,7 @@ func inspectHLS(ctx context.Context, client *http.Client, resp *http.Response, b
 		return networkResult(err)
 	}
 	if !successCode(r.StatusCode) {
-		return classifyHTTP(r.StatusCode, r.Status)
+		return classifyChildHTTP(r.StatusCode, r.Status)
 	}
 	if initMap == "" && isMPEGTS(r.Header.Get("Content-Type"), sample) && !validTS(sample) {
 		return Result{"INDETERMINATE", r.StatusCode, "Segmento HLS respondeu, mas a amostra MPEG-TS não passou na verificação de sincronismo"}
@@ -213,6 +213,15 @@ func resolveURL(base *url.URL, raw string) (string, error) {
 
 func successCode(code int) bool {
 	return code >= 200 && code < 300
+}
+
+func classifyChildHTTP(code int, status string) Result {
+	// Um segmento HLS pode expirar durante a rotação normal de uma transmissão ao vivo.
+	// A falha de um único recurso filho não prova que o canal inteiro está inativo.
+	if code == 404 || code == 410 {
+		return Result{"INDETERMINATE", code, "Segmento ou recurso HLS temporariamente indisponível"}
+	}
+	return classifyHTTP(code, status)
 }
 
 func classifyHTTP(code int, status string) Result {
