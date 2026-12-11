@@ -63,6 +63,11 @@ Este documento transforma as sete frentes aprovadas em entregas testáveis. A or
 - [ ] Android: definir a ponte com o núcleo Go somente após um protótipo técnico; não presumir que Wails v2 suporta APK.
 - [ ] Builds assináveis, versionamento, changelog, testes de instalação/atualização e instruções de recuperação.
 
+## Experiência visual
+- [x] Tema PanelX Control opcional com paleta azul-marinho, ciano, verde e laranja
+- [x] Tema clássico preservado e seleção persistente por usuário
+- [ ] EPG: importação XMLTV, associação de tvg-id e relatório de canais sem programação
+
 ## Arquitetura alvo
 
 - Núcleo de domínio Go independente da interface: parser, diagnóstico, organização, validação, comparação e exportação.
