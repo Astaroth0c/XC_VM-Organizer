@@ -96,7 +96,8 @@ func inspectHLS(ctx context.Context, client *http.Client, resp *http.Response, b
 		return Result{"INDETERMINATE", code, "Manifesto HLS excedeu o limite ou não pôde ser lido"}
 	}
 	if variant != "" {
-		nextURL := base.ResolveReference(mustParse(variant)).String()
+		nextURL, resolveErr := resolveURL(base, variant)
+		if resolveErr != nil { return Result{"INDETERMINATE", code, "URL da variante HLS inválida"} }
 		r, data, err := get(ctx, client, nextURL, maxManifestBytes)
 		if err != nil {
 			return networkResult(err)
@@ -113,7 +114,8 @@ func inspectHLS(ctx context.Context, client *http.Client, resp *http.Response, b
 		return Result{"INDETERMINATE", code, "Manifesto HLS sem segmentos de mídia"}
 	}
 	if initMap != "" {
-		mapURL := base.ResolveReference(mustParse(initMap)).String()
+		mapURL, resolveErr := resolveURL(base, initMap)
+		if resolveErr != nil { return Result{"INDETERMINATE", code, "URL do mapa HLS inválida"} }
 		r, _, err := get(ctx, client, mapURL, segmentProbeSize)
 		if err != nil {
 			return networkResult(err)
@@ -122,7 +124,8 @@ func inspectHLS(ctx context.Context, client *http.Client, resp *http.Response, b
 			return classifyHTTP(r.StatusCode, r.Status)
 		}
 	}
-	segmentURL := base.ResolveReference(mustParse(segment)).String()
+	segmentURL, resolveErr := resolveURL(base, segment)
+	if resolveErr != nil { return Result{"INDETERMINATE", code, "URL do segmento HLS inválida"} }
 	r, sample, err := get(ctx, client, segmentURL, segmentProbeSize)
 	if err != nil {
 		return networkResult(err)
@@ -202,9 +205,10 @@ func attributeURI(line string) string {
 	return ""
 }
 
-func mustParse(raw string) *url.URL {
-	u, _ := url.Parse(raw)
-	return u
+func resolveURL(base *url.URL, raw string) (string, error) {
+	reference, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil { return "", err }
+	return base.ResolveReference(reference).String(), nil
 }
 
 func successCode(code int) bool {
