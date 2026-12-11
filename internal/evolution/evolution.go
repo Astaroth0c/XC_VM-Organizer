@@ -209,7 +209,9 @@ func MonitoringSummary(db *sql.DB,playlistID int64)(map[string]int64,error){
 	rows,err:=db.Query(q,playlistID);if err!=nil{return nil,err};defer rows.Close()
 	for rows.Next(){var status sql.NullString;var n int64;if err=rows.Scan(&status,&n);err!=nil{return nil,err};if !status.Valid{out["unchecked"]+=n}else{switch status.String{case "ACTIVE":out["active"]+=n;case "INACTIVE":out["inactive"]+=n;default:out["indeterminate"]+=n}}}
 	if err=rows.Err();err!=nil{return nil,err}
-	if err=db.QueryRow(`SELECT COUNT(*) FROM (SELECT vh.stream_id FROM validation_history vh JOIN streams s ON s.id=vh.stream_id WHERE s.playlist_id=? GROUP BY vh.stream_id HAVING COUNT(DISTINCT vh.status)>1)`,playlistID).Scan(&out["everChanged"]);err!=nil{return nil,err}
+	var everChanged int64
+	if err=db.QueryRow(`SELECT COUNT(*) FROM (SELECT vh.stream_id FROM validation_history vh JOIN streams s ON s.id=vh.stream_id WHERE s.playlist_id=? GROUP BY vh.stream_id HAVING COUNT(DISTINCT vh.status)>1)`,playlistID).Scan(&everChanged);err!=nil{return nil,err}
+	out["everChanged"]=everChanged
 	return out,nil
 }
 
