@@ -155,3 +155,6 @@ h1 { margin-bottom: 7px; font: 600 29px 'Space Grotesk'; letter-spacing: -.8px; 
 .backup-actions h3{margin:9px 0 7px;color:#e6ecf8;font:600 15px 'Space Grotesk'}
 .backup-actions p{min-height:55px;color:#93a0b7;font-size:11px;line-height:1.6}
 @media(max-width:700px){.backup-actions{grid-template-columns:1fr}.evolution-form{align-items:stretch;flex-direction:column}.evolution-form label,.evolution-form label.wide{min-width:0;width:100%}.evolution-item{align-items:flex-start;flex-direction:column}.evolution-actions{width:100%}.evolution-actions button{flex:1}.duplicate-heading{grid-template-columns:1fr}.duplicate-heading small{grid-column:auto}}
+
+.auto-update-choice{display:inline-flex!important;align-items:center;gap:7px;flex:0 0 100%!important;color:#9eabc1!important;font-size:10px!important;font-weight:500!important;letter-spacing:0!important}
+.auto-update-choice input{width:auto!important;accent-color:#8e78e8}
