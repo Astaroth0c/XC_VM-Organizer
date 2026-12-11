@@ -66,7 +66,7 @@ Este documento transforma as sete frentes aprovadas em entregas testáveis. A or
 ## Experiência visual
 - [x] Tema PanelX Control opcional com paleta azul-marinho, ciano, verde e laranja
 - [x] Tema clássico preservado e seleção persistente por usuário
-- [ ] EPG: importação XMLTV, associação de tvg-id e relatório de canais sem programação
+- [x] EPG: importação XMLTV em streaming, armazenamento transacional, associação exata de tvg-id e relatório de canais vinculados/não vinculados (amostra de até 200 canais).
 
 ## Arquitetura alvo
 
