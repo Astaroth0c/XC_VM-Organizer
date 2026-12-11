@@ -243,3 +243,21 @@ h1 { margin-bottom: 7px; font: 600 29px 'Space Grotesk'; letter-spacing: -.8px; 
 
 .dashboard-health{margin:18px 0 22px}
 .theme-panelx .dashboard-health article{border-color:#2a414f;background:#142633}
+
+
+/* Intelligent catalog review */
+.catalog-status{align-self:center;color:#8fa3b4;font-size:10px}
+.theme-panelx .catalog-status{color:#8ab7c1}
+.theme-panelx .evolution-tag{border-color:#24505b;background:#102b34;color:#9adbe2}
+.theme-panelx .evolution-form input:focus,.theme-panelx .evolution-form select:focus,.theme-panelx .evolution-toolbar select:focus{border-color:#29b9c8;box-shadow:0 0 0 2px #29b9c81c}
+.theme-panelx .primary-action{border-color:#168b9b;background:linear-gradient(135deg,#087d91,#16a9b6);color:#f4feff}
+.theme-panelx .primary-action:hover{background:linear-gradient(135deg,#0993a7,#20bdc8)}
+.theme-panelx .table-action{border-color:#24606b;background:#12313b;color:#a7e4e9}
+.theme-panelx .compare-kind.ambiguous{background:#3d3421;color:#f2d18c}
+.theme-panelx .duplicate-card,.theme-panelx .evolution-item{border-color:#203b49;background:#101f2b}
+.theme-panelx .data-panel{border-color:#203746;background:#0e1b27}
+.theme-panelx .panel-toolbar{border-color:#203746}
+.theme-panelx .data-table th{background:#142532;color:#8eabb9}
+.theme-panelx .data-table td{border-color:#203746;color:#b4c8d1}
+.theme-panelx .data-table tbody tr:hover{background:#142b37}
+.theme-panelx .module-note{color:#8ca7b4}
