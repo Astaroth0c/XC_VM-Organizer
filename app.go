@@ -322,6 +322,12 @@ func(a *App)DeleteCatalogCanonicalChoice(playlistID int64,key string)error{
 }
 
 
+
+func(a *App)GetGlobalCatalogInsights(limit int)(catalog.GlobalReport,error){
+ if a.store==nil{return catalog.GlobalReport{},fmt.Errorf("banco não inicializado")}
+ return catalog.AnalyzeGlobal(a.store.DB,limit)
+}
+
 func(a *App)GetEPGSchedule(playlistID int64)([]epg.ScheduleEntry,error){
  if a.store==nil{return nil,fmt.Errorf("banco não inicializado")}
  return epg.Upcoming(a.store.DB,playlistID,time.Now(),100)
