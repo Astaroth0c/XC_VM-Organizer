@@ -55,3 +55,19 @@ func TestUpdateStreamCanBeUndone(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if name!="Canal A" || category!="Antiga" || tvgID!="" || tvgName!="" || tvgLogo!="" || !strings.Contains(ext, "group-title=\"Antiga\"") { t.Fatalf("desfazer não restaurou metadados: %q %q %q %q %q %q",name,category,tvgID,tvgName,tvgLogo,ext) }
 }
+
+func TestApplyNameRulePreservesTVGAndCanBeUndone(t *testing.T) {
+	db:=setupEditorDB(t);defer db.Close()
+	ctx:=context.Background()
+	_,err:=db.Exec(`UPDATE streams SET tvg_id='channel.1',tvg_name='Canal A',tvg_logo='https://example.test/logo.png',raw_extinf='#EXTINF:-1 tvg-id="channel.1" tvg-name="Canal A" tvg-logo="https://example.test/logo.png" group-title="Antiga",Canal A' WHERE id=1`)
+	if err!=nil{t.Fatal(err)}
+	n,err:=ApplyTransform(ctx,db,1,"name","contains","Canal","TV")
+	if err!=nil{t.Fatal(err)}
+	if n!=2{t.Fatalf("esperava 2 alterações, veio %d",n)}
+	var name,ext string
+	if err=db.QueryRow("SELECT name,raw_extinf FROM streams WHERE id=1").Scan(&name,&ext);err!=nil{t.Fatal(err)}
+	if name!="TV A"||!strings.Contains(ext,`tvg-id="channel.1"`)||!strings.Contains(ext,`tvg-logo="https://example.test/logo.png"`){t.Fatalf("regra danificou metadados: %q %q",name,ext)}
+	if err=UndoLastOperation(ctx,db,1);err!=nil{t.Fatal(err)}
+	if err=db.QueryRow("SELECT name,raw_extinf FROM streams WHERE id=1").Scan(&name,&ext);err!=nil{t.Fatal(err)}
+	if name!="Canal A"||!strings.Contains(ext,",Canal A"){t.Fatalf("desfazer não restaurou o canal: %q %q",name,ext)}
+}
