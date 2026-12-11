@@ -1,7 +1,7 @@
 name: CI
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: xcvm-organizer-ci
   cancel-in-progress: true
 
 on:
