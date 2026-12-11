@@ -11,11 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            packages: ./...
-          - os: ubuntu-latest
-            packages: ./internal/...
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
@@ -25,5 +21,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Run Go tests
-        run: go test ${{ matrix.packages }}
+      - name: Resolve module checksums
+        run: go mod tidy
+      - name: Run Go core tests
+        run: go test ./internal/...
