@@ -74,12 +74,13 @@ func(a *App)StopValidation()error{
  if !a.validating||a.validationCancel==nil{return fmt.Errorf("não existe validação em andamento")}
  a.validationCancel(); return nil
 }
-func(a *App)ExportPackages(playlistID int64)(string,int,error){
- if a.store==nil{return "",0,fmt.Errorf("banco de dados não inicializado")}
+type PackageExportResult struct { Path string `json:"path"`; Parts int `json:"parts"` }
+func(a *App)ExportPackages(playlistID int64)(PackageExportResult,error){
+ if a.store==nil{return PackageExportResult{},fmt.Errorf("banco de dados não inicializado")}
  dest,err:=runtime.SaveFileDialog(a.ctx,runtime.SaveDialogOptions{Title:"Salvar pacotes M3U/M3U Plus",DefaultFilename:"xcvm-pacotes.zip",Filters:[]runtime.FileFilter{{DisplayName:"Arquivo ZIP",Pattern:"*.zip"}}})
- if err!=nil||dest==""{return "",0,err}
- count,err:=workflow.ExportPackages(context.Background(),a.store.DB,playlistID,dest,10*1024*1024);if err!=nil{return "",0,err}
- return dest,count,nil
+ if err!=nil||dest==""{return PackageExportResult{},err}
+ count,err:=workflow.ExportPackages(context.Background(),a.store.DB,playlistID,dest,10*1024*1024);if err!=nil{return PackageExportResult{},err}
+ return PackageExportResult{Path:dest,Parts:count},nil
 }
 func(a *App)GetValidationSummary(playlistID int64)(map[string]int64,error){
  if a.store==nil{return nil,fmt.Errorf("banco de dados não inicializado")}
@@ -159,7 +160,13 @@ func(a *App)RefreshRemoteSource(id int64)(int64,error){
 }
 
 // Composer, duplicate review, rules and monitoring
-func(a *App)CreatePlaylistCollection(name string,streamIDs []int64)(int64,int,error){if a.store==nil{return 0,0,fmt.Errorf("banco não inicializado")};return evolution.CreateCollection(a.store.DB,name,streamIDs)}
+type PlaylistCollectionResult struct { PlaylistID int64 `json:"playlistId"`; Count int `json:"count"` }
+func(a *App)CreatePlaylistCollection(name string,streamIDs []int64)(PlaylistCollectionResult,error){
+ if a.store==nil{return PlaylistCollectionResult{},fmt.Errorf("banco não inicializado")}
+ id,count,err:=evolution.CreateCollection(a.store.DB,name,streamIDs)
+ if err!=nil{return PlaylistCollectionResult{},err}
+ return PlaylistCollectionResult{PlaylistID:id,Count:count},nil
+}
 func(a *App)FindDuplicateStreams(playlistID int64)([]evolution.DuplicateGroup,error){if a.store==nil{return nil,fmt.Errorf("banco não inicializado")};return evolution.FindDuplicates(a.store.DB,playlistID)}
 func(a *App)SaveOrganizerRule(name,field,matchType,pattern,replacement string,enabled bool)(int64,error){if a.store==nil{return 0,fmt.Errorf("banco não inicializado")};return evolution.SaveRule(a.store.DB,evolution.Rule{Name:name,Field:field,MatchType:matchType,Pattern:pattern,Replacement:replacement,Enabled:enabled})}
 func(a *App)GetOrganizerRules()([]evolution.Rule,error){if a.store==nil{return nil,fmt.Errorf("banco não inicializado")};return evolution.ListRules(a.store.DB)}
