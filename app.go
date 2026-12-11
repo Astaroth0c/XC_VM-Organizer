@@ -144,7 +144,7 @@ func(a *App)RefreshRemoteSource(id int64)(int64,error){
  if copyErr!=nil{os.Remove(path);return 0,copyErr};if closeErr!=nil{os.Remove(path);return 0,closeErr}
  if written>100*1024*1024{os.Remove(path);evolution.MarkSource(a.store.DB,id,"FALHOU","Arquivo excede o limite de 100 MiB");return 0,fmt.Errorf("a fonte excede o limite de 100 MiB")}
  if err=importer.ValidatePlaylist(path);err!=nil{os.Remove(path);evolution.MarkSource(a.store.DB,id,"FALHOU","Resposta não é uma playlist M3U válida");return 0,err}
- jobID,err:=a.StartImport(path);if err!=nil{os.Remove(path);evolution.MarkSource(a.store.DB,id,"FALHOU",err.Error());return 0,err}
+ jobID,err:=a.StartImport(path);if err!=nil{os.Remove(path);if !strings.Contains(strings.ToLower(err.Error()),"importação em andamento"){evolution.MarkSource(a.store.DB,id,"FALHOU","Não foi possível iniciar a importação")};return 0,err}
  var playlistID int64
  if err=a.store.DB.QueryRow("SELECT playlist_id FROM import_jobs WHERE id=?",jobID).Scan(&playlistID);err!=nil{return 0,err}
  if err=evolution.LinkRevision(a.store.DB,id,playlistID);err!=nil{return 0,err}
