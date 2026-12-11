@@ -45,6 +45,7 @@ func(a *App)runImport(path string,playlistID,jobID,fileSize int64){
  status:="completed";message:="";if err!=nil{status="failed";message=err.Error()}
  a.store.DB.Exec("UPDATE import_jobs SET status=?,processed_bytes=?,imported_streams=?,error=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",status,fileSize,imported,message,jobID)
  evolution.MarkImportResult(a.store.DB,playlistID,err==nil,message)
+ if strings.Contains(filepath.ToSlash(path),"/remote-cache/"){_ = os.Remove(path)}
  runtime.EventsEmit(a.ctx,"import:finished",map[string]interface{}{"jobId":jobID,"status":status,"streams":imported,"error":message})
 }
 func percent(done,total int64)float64{if total<=0{return 0};p:=float64(done)*100/float64(total);if p>100{return 100};return p}
@@ -147,6 +148,8 @@ func(a *App)RefreshRemoteSource(id int64)(int64,error){
  var playlistID int64
  if err=a.store.DB.QueryRow("SELECT playlist_id FROM import_jobs WHERE id=?",jobID).Scan(&playlistID);err!=nil{return 0,err}
  if err=evolution.LinkRevision(a.store.DB,id,playlistID);err!=nil{return 0,err}
+ var status,detail string
+ if err=a.store.DB.QueryRow("SELECT status,error FROM import_jobs WHERE id=?",jobID).Scan(&status,&detail);err==nil&&status!="running"{evolution.MarkImportResult(a.store.DB,playlistID,status=="completed",detail)}
  return jobID,nil
 }
 
