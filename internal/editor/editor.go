@@ -4,7 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"\n\t"regexp"
+	"fmt"
+\t"regexp"
 	"strings"
 )
 
