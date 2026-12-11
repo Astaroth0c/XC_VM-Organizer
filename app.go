@@ -2,6 +2,7 @@ package main
 
 import (
  "context"
+ "encoding/json"
  "errors"
  "fmt"
  "os"
@@ -106,8 +107,10 @@ func(a *App)ComparePlaylists(baseID,candidateID int64)(playlistcompare.Report,er
  return playlistcompare.Compare(a.ctx,a.store.DB,baseID,candidateID)
 }
 
-func(a *App)ApplyPlaylistChanges(baseID,candidateID int64,changes []playlistcompare.Change)(int,error){
+func(a *App)ApplyPlaylistChanges(baseID,candidateID int64,changesJSON string)(int,error){
  if a.store==nil{return 0,fmt.Errorf("banco de dados não inicializado")}
+ var changes []playlistcompare.Change
+ if err:=json.Unmarshal([]byte(changesJSON),&changes);err!=nil{return 0,fmt.Errorf("lista de alterações inválida: %w",err)}
  return playlistcompare.ApplySelected(a.ctx,a.store.DB,baseID,candidateID,changes)
 }
 func(a *App)UndoLastPlaylistUpdate(playlistID int64)error{
