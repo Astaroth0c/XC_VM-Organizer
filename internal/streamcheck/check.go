@@ -162,7 +162,9 @@ func get(ctx context.Context, client *http.Client, raw string, limit int64) (*ht
 	if readErr != nil {
 		return resp, nil, readErr
 	}
-	resp.Request = req
+	if resp.Request == nil {
+		resp.Request = req
+	}
 	if resp.Request.URL == nil {
 		resp.Request.URL, _ = url.Parse(raw)
 	}
