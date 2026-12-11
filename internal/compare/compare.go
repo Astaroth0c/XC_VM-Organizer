@@ -38,6 +38,7 @@ type Report struct {
 	BaseTotal           int64    `json:"baseTotal"`
 	CandidateTotal      int64    `json:"candidateTotal"`
 	Matched             int64    `json:"matched"`
+	Unchanged           int64    `json:"unchanged"`
 	Added               int64    `json:"added"`
 	Removed             int64    `json:"removed"`
 	Changed             int64    `json:"changed"`
@@ -102,6 +103,8 @@ func Compare(ctx context.Context, db *sql.DB, baseID, candidateID int64) (Report
 		if len(details) > 0 {
 			report.Changed++
 			add(Change{Kind:"changed", BaseStreamID:old.ID, CandidateStreamID:next.ID, Name:next.Name, OldURL:old.URL, NewURL:next.URL, Details:details})
+		} else {
+			report.Unchanged++
 		}
 	}
 	for _, next := range candidate {
