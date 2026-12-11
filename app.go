@@ -246,6 +246,23 @@ func(a *App)ImportXMLTV()(EPGSummary,error){
  if err=tx.Commit();err!=nil{return EPGSummary{},err}
  return EPGSummary{Channels:channels,Programmes:programmes},nil
 }
+
+type EPGChannelRow struct {
+ ID string `json:"id"`
+ Name string `json:"name"`
+ Icon string `json:"icon"`
+ Programmes int64 `json:"programmes"`
+ Matched bool `json:"matched"`
+}
+func(a *App)GetEPGChannels(playlistID int64)([]EPGChannelRow,error){
+ if a.store==nil{return nil,fmt.Errorf("banco não inicializado")}
+ rows,err:=a.store.DB.Query(`SELECT c.id,c.name,c.icon,COUNT(DISTINCT p.id),COUNT(DISTINCT s.id)>0 FROM epg_channels c LEFT JOIN epg_programmes p ON p.channel_id=c.id LEFT JOIN streams s ON s.tvg_id=c.id AND s.playlist_id=? GROUP BY c.id,c.name,c.icon ORDER BY c.name COLLATE NOCASE,c.id LIMIT 200`,playlistID)
+ if err!=nil{return nil,err};defer rows.Close()
+ out:=[]EPGChannelRow{}
+ for rows.Next(){var x EPGChannelRow;if err=rows.Scan(&x.ID,&x.Name,&x.Icon,&x.Programmes,&x.Matched);err!=nil{return nil,err};out=append(out,x)}
+ return out,rows.Err()
+}
+
 func(a *App)GetEPGSummary(playlistID int64)(EPGSummary,error){
  if a.store==nil{return EPGSummary{},fmt.Errorf("banco não inicializado")}
  var out EPGSummary
