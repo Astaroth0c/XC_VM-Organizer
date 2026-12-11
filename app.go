@@ -105,3 +105,12 @@ func(a *App)ComparePlaylists(baseID,candidateID int64)(playlistcompare.Report,er
  if a.store==nil{return playlistcompare.Report{},fmt.Errorf("banco de dados não inicializado")}
  return playlistcompare.Compare(a.ctx,a.store.DB,baseID,candidateID)
 }
+
+func(a *App)ApplyPlaylistChanges(baseID,candidateID int64,changes []playlistcompare.Change)(int,error){
+ if a.store==nil{return 0,fmt.Errorf("banco de dados não inicializado")}
+ return playlistcompare.ApplySelected(a.ctx,a.store.DB,baseID,candidateID,changes)
+}
+func(a *App)UndoLastPlaylistUpdate(playlistID int64)error{
+ if a.store==nil{return fmt.Errorf("banco de dados não inicializado")}
+ return playlistcompare.UndoLastApply(a.ctx,a.store.DB,playlistID)
+}
