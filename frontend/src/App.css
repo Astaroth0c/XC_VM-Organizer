@@ -240,3 +240,6 @@ h1 { margin-bottom: 7px; font: 600 29px 'Space Grotesk'; letter-spacing: -.8px; 
 .theme-panelx .theme-switch button{color:#91a9b5}
 .theme-panelx .theme-switch button.selected{background:#16404a;color:#a6edf0}
 @media(max-width:700px){.topbar-actions{gap:6px}.topbar-actions .local-pill{display:none}.theme-switch button{padding:6px 7px;font-size:9px}}
+
+.dashboard-health{margin:18px 0 22px}
+.theme-panelx .dashboard-health article{border-color:#2a414f;background:#142633}
