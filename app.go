@@ -10,6 +10,7 @@ import (
  "sync"
  "xcvm-organizer/internal/database"
  "xcvm-organizer/internal/diagnostics"
+ "xcvm-organizer/internal/editor"
  "xcvm-organizer/internal/importer"
  "xcvm-organizer/internal/workflow"
  "github.com/wailsapp/wails/v2/pkg/runtime"
@@ -83,4 +84,17 @@ func(a *App)GetValidationSummary(playlistID int64)(map[string]int64,error){
 func(a *App)GetPlaylistDiagnostics(playlistID int64)(diagnostics.Report,error){
  if a.store==nil{return diagnostics.Report{},fmt.Errorf("banco de dados não inicializado")}
  return diagnostics.Analyze(a.ctx,a.store.DB,playlistID)
+}
+
+func(a *App)UpdateStream(playlistID,streamID int64,name,category,tvgID,tvgName,tvgLogo string)error{
+ if a.store==nil{return fmt.Errorf("banco de dados não inicializado")}
+ return editor.UpdateStream(a.ctx,a.store.DB,playlistID,streamID,editor.StreamPatch{Name:name,Category:category,TVGID:tvgID,TVGName:tvgName,TVGLogo:tvgLogo})
+}
+func(a *App)BulkSetCategory(playlistID int64,streamIDs []int64,category string)(int,error){
+ if a.store==nil{return 0,fmt.Errorf("banco de dados não inicializado")}
+ return editor.BulkSetCategory(a.ctx,a.store.DB,playlistID,streamIDs,category)
+}
+func(a *App)UndoLastStreamOperation(playlistID int64)error{
+ if a.store==nil{return fmt.Errorf("banco de dados não inicializado")}
+ return editor.UndoLastOperation(a.ctx,a.store.DB,playlistID)
 }
