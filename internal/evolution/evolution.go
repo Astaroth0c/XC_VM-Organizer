@@ -144,7 +144,7 @@ func FindDuplicates(db *sql.DB, playlistID int64) ([]DuplicateGroup,error) {
 	groups:=[]DuplicateGroup{}
 	type spec struct{kind,expr,col string}
 	for _,s:=range []spec{{"URL","lower(trim(url))","url"},{"TVG ID","lower(trim(tvg_id))","tvg_id"},{"NOME","lower(trim(name))","name"}} {
-		q:=`SELECT `+s.expr+`,COUNT(*) FROM streams WHERE trim(`+s.col+`)<>''
+		q:=`SELECT `+s.expr+`,COUNT(*) FROM streams WHERE trim(`+s.col+`)<>''`
 		args:=[]any{}
 		if playlistID>0{q+=" AND playlist_id=?";args=append(args,playlistID)}
 		q+=" GROUP BY "+s.expr+" HAVING COUNT(*)>1 ORDER BY COUNT(*) DESC LIMIT 200"
