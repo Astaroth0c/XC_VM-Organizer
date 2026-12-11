@@ -2,7 +2,6 @@ package catalog
 
 import (
  "database/sql"
- "fmt"
  "net/url"
  "sort"
  "strings"
@@ -76,4 +75,3 @@ func AnalyzeGlobal(db *sql.DB, limit int)(GlobalReport,error){
  if len(report.Groups)>limit{report.Groups=report.Groups[:limit]}
  return report,nil
 }
-var _ = fmt.Sprintf
