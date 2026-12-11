@@ -18,11 +18,11 @@ Aplicativo desktop para importar, explorar, validar, empacotar e exportar playli
 - [x] Exportação ZIP com M3U, M3U Plus e manifest.json
 - [x] Geração em fluxo, sem manter todos os pacotes na memória
 - [x] Verificação automática do ZIP e CRC de todos os arquivos antes de informar sucesso
-- [ ] Verificação HLS avançada (manifestos e segmentos), análise MPEG-TS e retomada de validações interrompidas
+- [x] Verificação HLS/MPEG-TS conservadora: manifesto, playlist filha, mapa/primeiro segmento e amostra de sincronismo TS
 - [x] Pausa segura e retomada de validações: resultados são gravados em lotes e canais já verificados são ignorados ao continuar
 - [ ] Testes de carga automatizados com listas de 150 MB, 500 MB e 1 GB
 
-## Dados locais
+- [x] Edição individual/em massa com histórico reversível e sincronização de metadados EXTINF\n- [x] Comparação de revisões com aplicação seletiva e desfazer\n- [x] Fontes remotas com atualização manual e atualização automática opcional a cada 24 horas enquanto o app estiver aberto\n- [x] Montador de playlists a partir de seleções de canais de diferentes listas\n- [x] Deduplicação assistida por URL, TVG ID e nome, com escolha de registro canônico sem exclusão automática\n- [x] Motor de regras por trecho, igualdade ou expressão regular, com prévia e aplicação reversível\n- [x] Histórico de validação e resumo de canais que mudaram de estado\n- [x] Backup SQLite consistente e restauração com preservação do banco anterior\n\n> Os módulos de evolução acima estão na branch `feat/full-product-evolution`; ainda precisam da rodada integrada de build e validação no Windows antes de serem considerados estáveis.\n\n## Dados locais
 No Windows, o banco fica em `%APPDATA%\\XC_VM Organizer\\organizer.db`. As playlists originais não são alteradas.
 
 ## Desenvolvimento
@@ -46,7 +46,7 @@ wails dev
 
 ## Evolução do produto
 
-O plano completo está em [docs/ROADMAP.md](docs/ROADMAP.md). A evolução será entregue em etapas verificáveis, preservando a base atual e mantendo os dados originais intactos.
+O plano completo está em [docs/ROADMAP.md](docs/ROADMAP.md). A branch `feat/full-product-evolution` reúne os módulos de edição, comparação, fontes remotas, montagem, deduplicação, regras, monitoramento e backup. A integração final ainda depende de build e validação prática no Windows.
 
 ## Plataformas
 
