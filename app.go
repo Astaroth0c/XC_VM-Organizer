@@ -4,7 +4,10 @@ import (
  "context"
  "encoding/json"
  "errors"
- "fmt"\n "io"\n "net/http"\n "time"
+ "fmt"
+ "io"
+ "net/http"
+ "time"
  "os"
  "path/filepath"
  "strings"
@@ -12,7 +15,8 @@ import (
  "xcvm-organizer/internal/database"
  playlistcompare "xcvm-organizer/internal/compare"
  "xcvm-organizer/internal/diagnostics"
- "xcvm-organizer/internal/editor"\n "xcvm-organizer/internal/evolution"
+ "xcvm-organizer/internal/editor"
+ "xcvm-organizer/internal/evolution"
  "xcvm-organizer/internal/importer"
  "xcvm-organizer/internal/workflow"
  "github.com/wailsapp/wails/v2/pkg/runtime"
@@ -40,7 +44,8 @@ func(a *App)runImport(path string,playlistID,jobID,fileSize int64){
  },func(p importer.Progress){runtime.EventsEmit(a.ctx,"import:progress",map[string]interface{}{"jobId":jobID,"processedBytes":p.ProcessedBytes,"totalBytes":p.TotalBytes,"streams":p.Streams,"percent":percent(p.ProcessedBytes,p.TotalBytes)})})
  status:="completed";message:="";if err!=nil{status="failed";message=err.Error()}
  a.store.DB.Exec("UPDATE import_jobs SET status=?,processed_bytes=?,imported_streams=?,error=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",status,fileSize,imported,message,jobID)
- evolution.MarkImportResult(a.store.DB,playlistID,err==nil,message)\n runtime.EventsEmit(a.ctx,"import:finished",map[string]interface{}{"jobId":jobID,"status":status,"streams":imported,"error":message})
+ evolution.MarkImportResult(a.store.DB,playlistID,err==nil,message)
+ runtime.EventsEmit(a.ctx,"import:finished",map[string]interface{}{"jobId":jobID,"status":status,"streams":imported,"error":message})
 }
 func percent(done,total int64)float64{if total<=0{return 0};p:=float64(done)*100/float64(total);if p>100{return 100};return p}
 
