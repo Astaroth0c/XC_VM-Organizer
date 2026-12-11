@@ -18,7 +18,7 @@ type RulePreview={ruleId:number;matches:number;samples:DuplicateItem[]};
 type EPGProgramme={channelId:string;channelName:string;streamName:string;start:string;stop:string;title:string;description:string};
 type Props={page:string;playlists:Playlist[];selectedPlaylist:number;onMessage:(s:string)=>void;onRefresh:()=>void;onCompare:(a:number,b:number)=>void;onOpenValidation:(playlistID:number)=>void};
 const fmt=(n:number)=>n.toLocaleString('pt-BR');
-const fmtXMLTV=(v:string)=>{const m=v.match(/^(\\d{4})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{2})\\s*([+-]\\d{4})?/);return m?`${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}${m[7]?' '+m[7]:''}`:v};
+const fmtXMLTV=(v:string)=>{const m=v.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\s*([+-]\d{4})?/);return m?`${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}${m[7]?' '+m[7]:''}`:v};
 
 export default function AdvancedPanel({page,playlists,selectedPlaylist,onMessage,onRefresh,onCompare,onOpenValidation}:Props){
  const [sources,setSources]=useState<RemoteSource[]>([]),[sourceName,setSourceName]=useState(''),[sourceURL,setSourceURL]=useState(''),[sourceBusy,setSourceBusy]=useState(0),[revisions,setRevisions]=useState<Revision[]>([]);
