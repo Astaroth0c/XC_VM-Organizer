@@ -9,6 +9,7 @@ import (
  "strings"
  "sync"
  "xcvm-organizer/internal/database"
+ "xcvm-organizer/internal/diagnostics"
  "xcvm-organizer/internal/importer"
  "xcvm-organizer/internal/workflow"
  "github.com/wailsapp/wails/v2/pkg/runtime"
@@ -76,4 +77,10 @@ func(a *App)GetValidationSummary(playlistID int64)(map[string]int64,error){
  rows,err:=a.store.DB.Query("SELECT status,COUNT(*) FROM validation_results vr JOIN streams s ON s.id=vr.stream_id WHERE s.playlist_id=? GROUP BY status",playlistID);if err!=nil{return nil,err};defer rows.Close()
  for rows.Next(){var status string;var n int64;if err=rows.Scan(&status,&n);err!=nil{return nil,err};switch status{case "ACTIVE":out["active"]=n;case "INACTIVE":out["inactive"]=n;default:out["indeterminate"]+=n}}
  var total int64;if err=a.store.DB.QueryRow("SELECT COUNT(*) FROM streams WHERE playlist_id=?",playlistID).Scan(&total);err!=nil{return nil,err};out["unchecked"]=total-out["active"]-out["inactive"]-out["indeterminate"];return out,rows.Err()
+}
+
+// GetPlaylistDiagnostics inspects a playlist without modifying its records.
+func(a *App)GetPlaylistDiagnostics(playlistID int64)(diagnostics.Report,error){
+ if a.store==nil{return diagnostics.Report{},fmt.Errorf("banco de dados não inicializado")}
+ return diagnostics.Analyze(a.ctx,a.store.DB,playlistID)
 }
