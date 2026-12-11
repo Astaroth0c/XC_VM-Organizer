@@ -154,7 +154,7 @@ func FindDuplicates(db *sql.DB, playlistID int64) ([]DuplicateGroup,error) {
 		if err=rows.Err();err!=nil{rows.Close();return nil,err};if err=rows.Close();err!=nil{return nil,err}
 		for _,kc:=range keys{
 			g:=DuplicateGroup{Kind:s.kind,Key:kc.key,Count:kc.count,Samples:[]DuplicateItem{}}
-			itemQ:=`SELECT s.id,s.playlist_id,p.name,s.name,s.url,s.tvg_id,s.group_title FROM streams s JOIN playlists p ON p.id=s.playlist_id WHERE lower(trim(s.`+s.col+`))=?`
+			itemQ:=`SELECT s.id,s.playlist_id,p.name,s.name,s.url,COALESCE(s.tvg_id,''),COALESCE(s.group_title,'') FROM streams s JOIN playlists p ON p.id=s.playlist_id WHERE lower(trim(s.`+s.col+`))=?`
 			itemArgs:=[]any{kc.key};if playlistID>0{itemQ+=" AND s.playlist_id=?";itemArgs=append(itemArgs,playlistID)};itemQ+=" ORDER BY s.id LIMIT 10"
 			ir,e:=db.Query(itemQ,itemArgs...);if e!=nil{return nil,e}
 			for ir.Next(){var x DuplicateItem;if e=ir.Scan(&x.StreamID,&x.PlaylistID,&x.PlaylistName,&x.Name,&x.URL,&x.TVGID,&x.Category);e!=nil{ir.Close();return nil,e};g.Samples=append(g.Samples,x)}
@@ -198,7 +198,7 @@ func ListRules(db *sql.DB)([]Rule,error){
 func PreviewRule(db *sql.DB,playlistID,ruleID int64)(RulePreview,error){
 	var r Rule;var enabled int
 	if err:=db.QueryRow("SELECT id,name,field,match_type,pattern,replacement,enabled FROM organizer_rules WHERE id=?",ruleID).Scan(&r.ID,&r.Name,&r.Field,&r.MatchType,&r.Pattern,&r.Replacement,&enabled);err!=nil{return RulePreview{},err};r.Enabled=enabled==1
-	rows,err:=db.Query("SELECT id,playlist_id,'',name,url,tvg_id,group_title FROM streams WHERE playlist_id=? ORDER BY position",playlistID);if err!=nil{return RulePreview{},err};defer rows.Close()
+	rows,err:=db.Query("SELECT id,playlist_id,'',name,url,COALESCE(tvg_id,''),COALESCE(group_title,'') FROM streams WHERE playlist_id=? ORDER BY position",playlistID);if err!=nil{return RulePreview{},err};defer rows.Close()
 	re:=(*regexp.Regexp)(nil);if r.MatchType=="regex"{re,err=regexp.Compile(r.Pattern);if err!=nil{return RulePreview{},err}}
 	out:=RulePreview{RuleID:ruleID,Samples:[]DuplicateItem{}}
 	for rows.Next(){var x DuplicateItem;if err=rows.Scan(&x.StreamID,&x.PlaylistID,&x.PlaylistName,&x.Name,&x.URL,&x.TVGID,&x.Category);err!=nil{return out,err};value:=x.Name;if r.Field=="category"{value=x.Category};matched:=false
