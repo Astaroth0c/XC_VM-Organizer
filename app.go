@@ -23,7 +23,7 @@ import (
 )
 type App struct { ctx context.Context; store *database.Store; dbPath string; importMu sync.Mutex; importing bool; validationMu sync.Mutex; validationCancel context.CancelFunc; validating bool }
 func NewApp()*App{return &App{}}
-func(a *App)startup(ctx context.Context){a.ctx=ctx;s,p,e:=database.Open();if e!=nil{runtime.LogError(ctx,"SQLite: "+e.Error());return};a.store=s;a.dbPath=p;if e=evolution.Init(s.DB);e!=nil{runtime.LogError(ctx,"Evolução SQLite: "+e.Error());return};runtime.LogInfo(ctx,"Banco local: "+p)}
+func(a *App)startup(ctx context.Context){a.ctx=ctx;s,p,e:=database.Open();if e!=nil{runtime.LogError(ctx,"SQLite: "+e.Error());return};a.store=s;a.dbPath=p;if e=evolution.Init(s.DB);e!=nil{runtime.LogError(ctx,"Evolução SQLite: "+e.Error());return};runtime.LogInfo(ctx,"Banco local: "+p);go a.autoRefreshLoop()}
 func(a *App)SelectPlaylist()(string,error){return runtime.OpenFileDialog(a.ctx,runtime.OpenDialogOptions{Title:"Selecionar playlist M3U",Filters:[]runtime.FileFilter{{DisplayName:"Playlists M3U",Pattern:"*.m3u;*.m3u8;*.txt"}}})}
 func(a *App)GetDashboard()(database.Dashboard,error){if a.store==nil{return database.Dashboard{},fmt.Errorf("banco de dados não inicializado")};return a.store.Dashboard(a.dbPath)}
 func(a *App)StartImport(path string)(int64,error){
@@ -203,3 +203,12 @@ func(a *App)RestoreDatabaseBackup()error{
 func(a *App)GetSourceRevisions(sourceID int64)([]evolution.SourceRevision,error){if a.store==nil{return nil,fmt.Errorf("banco não inicializado")};return evolution.SourceRevisions(a.store.DB,sourceID)}
 func(a *App)SetDuplicateCanonical(kind,key string,streamID int64)error{if a.store==nil{return fmt.Errorf("banco não inicializado")};return evolution.SetDuplicateCanonical(a.store.DB,kind,key,streamID)}
 func(a *App)GetDuplicateCanonical(kind,key string)(int64,error){if a.store==nil{return 0,fmt.Errorf("banco não inicializado")};return evolution.GetDuplicateCanonical(a.store.DB,kind,key)}
+
+func(a *App)SetRemoteAutoUpdate(id int64,enabled bool)error{if a.store==nil{return fmt.Errorf("banco não inicializado")};return evolution.SetRemoteAutoUpdate(a.store.DB,id,enabled)}
+func(a *App)autoRefreshLoop(){
+ ticker:=time.NewTicker(30*time.Minute);defer ticker.Stop()
+ for{select{case <-a.ctx.Done():return;case <-ticker.C:
+  if a.store==nil{continue};ids,err:=evolution.AutoUpdateCandidates(a.store.DB);if err!=nil{runtime.LogError(a.ctx,"Autoatualização: "+err.Error());continue}
+  for _,id:=range ids{if a.ctx.Err()!=nil{return};if _,err=a.RefreshRemoteSource(id);err!=nil{runtime.LogWarning(a.ctx,"Fonte remota "+fmt.Sprint(id)+": "+err.Error())}}
+ }}
+}
