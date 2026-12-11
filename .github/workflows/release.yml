@@ -71,6 +71,16 @@ jobs:
         shell: pwsh
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=0.1.${{ github.run_number }} build/windows/installer.iss'
 
+      - name: Conferir e posicionar instalador para upload
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path . -Filter XC_VM-Organizer-Setup.exe -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $installer) { throw 'O Inno Setup terminou, mas o instalador não foi localizado.' }
+          Copy-Item $installer.FullName ./XC_VM-Organizer-Setup.exe -Force
+          $size = (Get-Item ./XC_VM-Organizer-Setup.exe).Length
+          if ($size -lt 1000000) { throw "Instalador inesperadamente pequeno: $size bytes" }
+          Get-Item ./XC_VM-Organizer-Setup.exe | Select-Object Name,Length | Format-Table -AutoSize
+
       - name: Publicar versão e downloads
         uses: softprops/action-gh-release@v2
         with:
