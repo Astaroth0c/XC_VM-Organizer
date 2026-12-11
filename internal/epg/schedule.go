@@ -10,7 +10,7 @@ import (
 type ScheduleEntry struct {
 	ChannelID string `json:"channelId"`
 	ChannelName string `json:"channelName"`
-	PlaylistName string `json:"playlistName"`
+	StreamName string `json:"streamName"`
 	Start string `json:"start"`
 	Stop string `json:"stop"`
 	Title string `json:"title"`
@@ -62,7 +62,7 @@ func Upcoming(db *sql.DB, playlistID int64, now time.Time, limit int) ([]Schedul
 	sort.Slice(items,func(i,j int)bool{return items[i].start.Before(items[j].start)})
 	out:=make([]ScheduleEntry,0,limit)
 	for _,item:=range items {
-		item.entry.PlaylistName=names[item.entry.ChannelID]
+		item.entry.StreamName=names[item.entry.ChannelID]
 		out=append(out,item.entry)
 		if len(out)>=limit { break }
 	}
