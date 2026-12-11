@@ -212,8 +212,8 @@ func MonitoringSummary(db *sql.DB,playlistID int64)(map[string]int64,error){
 	out:=map[string]int64{"active":0,"inactive":0,"indeterminate":0,"unchecked":0,"everChanged":0}
 	q:=`SELECT vr.status,COUNT(*) FROM streams s LEFT JOIN validation_results vr ON vr.stream_id=s.id WHERE s.playlist_id=? GROUP BY vr.status`
 	rows,err:=db.Query(q,playlistID);if err!=nil{return nil,err};defer rows.Close()
-	for rows.Next(){var status sql.NullString;var n int64;if err=rows.Scan(&status,&n);err!=nil{return nil,err};if !status.Valid{out["unchecked"]+=n}else{switch status.String{case "ACTIVE":out["active"]+=n;case "INACTIVE":out["inactive"]+=n;default:out["indeterminate"]+=n}}}
-	if err=rows.Err();err!=nil{return nil,err}
+	for rows.Next(){var status sql.NullString;var n int64;if err=rows.Scan(&status,&n);err!=nil{rows.Close();return nil,err};if !status.Valid{out["unchecked"]+=n}else{switch status.String{case "ACTIVE":out["active"]+=n;case "INACTIVE":out["inactive"]+=n;default:out["indeterminate"]+=n}}}
+	if err=rows.Err();err!=nil{rows.Close();return nil,err};if err=rows.Close();err!=nil{return nil,err}
 	var everChanged int64
 	if err=db.QueryRow(`SELECT COUNT(*) FROM (SELECT vh.stream_id FROM validation_history vh JOIN streams s ON s.id=vh.stream_id WHERE s.playlist_id=? GROUP BY vh.stream_id HAVING COUNT(DISTINCT vh.status)>1)`,playlistID).Scan(&everChanged);err!=nil{return nil,err}
 	out["everChanged"]=everChanged
