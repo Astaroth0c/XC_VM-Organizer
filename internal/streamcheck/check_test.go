@@ -49,7 +49,7 @@ func TestHLSMediaPlaylistAndTransportStream(t *testing.T) {
 	}
 }
 
-func TestHLSBrokenSegmentIndeterminate(t *testing.T) {
+func TestHLSMissingSegmentIsIndeterminate(t *testing.T) {
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/live.m3u8" {
 			_, _ = fmt.Fprintln(w, "#EXTM3U\n#EXTINF:6,\nmissing.ts")
@@ -59,7 +59,7 @@ func TestHLSBrokenSegmentIndeterminate(t *testing.T) {
 	}))
 	defer s.Close()
 	got := Check(context.Background(), DefaultClient(), s.URL+"/live.m3u8")
-	if got.Status != "INACTIVE" { t.Fatalf("status=%s detail=%s", got.Status, got.Detail) }
+	if got.Status != "INDETERMINATE" { t.Fatalf("status=%s detail=%s", got.Status, got.Detail) }
 }
 
 func TestMPEGTSRequiresSyncBytes(t *testing.T) {
