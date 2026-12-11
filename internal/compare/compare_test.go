@@ -24,11 +24,13 @@ func TestCompareDetectsChangesAndDoesNotMergeDuplicateURLs(t *testing.T) {
 		(5,2,'Canal A HD','https://a.test/new','News HD','canal.a','Canal A HD','new.png',1),
 		(6,2,'Canal C','https://c.test/live','Movies','','','',2),
 		(7,2,'Duplicado 1','https://dup.test/live','X','','','',3),
-		(8,2,'Duplicado 2','https://dup.test/live','X','','','',4);`)
+		(8,2,'Duplicado 2','https://dup.test/live','X','','','',4),
+		(9,1,'Canal OK','https://ok.test/live','News','canal.ok','Canal OK','ok.png',5),
+		(10,2,'Canal OK','https://ok.test/live','News','canal.ok','Canal OK','ok.png',5);`)
 	if err != nil { t.Fatal(err) }
 	got, err := Compare(context.Background(), db, 1, 2)
 	if err != nil { t.Fatal(err) }
-	if got.BaseTotal != 4 || got.CandidateTotal != 4 || got.Changed != 1 || got.URLChanged != 1 || got.Added != 3 || got.Removed != 3 {
+	if got.BaseTotal != 5 || got.CandidateTotal != 5 || got.Unchanged != 1 || got.Changed != 1 || got.URLChanged != 1 || got.Added != 3 || got.Removed != 3 {
 		t.Fatalf("resumo inesperado: %+v", got)
 	}
 	if got.Ambiguous == 0 { t.Fatalf("duplicidades deveriam ser sinalizadas: %+v", got) }
