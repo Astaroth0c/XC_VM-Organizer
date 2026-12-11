@@ -33,6 +33,7 @@ func TestCompareDetectsChangesAndDoesNotMergeDuplicateURLs(t *testing.T) {
 	}
 	if got.Ambiguous == 0 { t.Fatalf("duplicidades deveriam ser sinalizadas: %+v", got) }
 	if len(got.Samples) != 7 { t.Fatalf("amostras inesperadas: %+v", got.Samples) }
+	if !got.Samples[2].Ambiguous || !got.Samples[5].Ambiguous { t.Fatalf("duplicidades não foram marcadas como ambíguas: %+v", got.Samples) }
 }
 
 func TestCompareRejectsSamePlaylist(t *testing.T) {
@@ -87,4 +88,5 @@ func TestApplySelectedAndUndoRestoresOriginalPlaylist(t *testing.T) {
 	if count!=1 { t.Fatalf("canal removido não foi restaurado: %d",count) }
 	if err=db.QueryRow("SELECT COUNT(*) FROM streams WHERE playlist_id=1 AND name='Canal C'").Scan(&count);err!=nil{t.Fatal(err)}
 	if count!=0 { t.Fatalf("canal adicionado não foi removido pelo desfazer: %d",count) }
+	if _,err=ApplySelected(context.Background(),db,1,2,[]Change{report.Samples[2]});err==nil{t.Fatal("não deveria permitir aplicar diferença ambígua")}
 }
