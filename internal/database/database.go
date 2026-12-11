@@ -19,7 +19,9 @@ func Open()(*Store,string,error){
  CREATE INDEX IF NOT EXISTS idx_streams_playlist ON streams(playlist_id);CREATE INDEX IF NOT EXISTS idx_streams_group ON streams(playlist_id,group_title);CREATE INDEX IF NOT EXISTS idx_streams_playlist_url ON streams(playlist_id,url);
  CREATE TABLE IF NOT EXISTS import_jobs(id INTEGER PRIMARY KEY,playlist_id INTEGER REFERENCES playlists(id),source_path TEXT NOT NULL,status TEXT NOT NULL,processed_bytes INTEGER NOT NULL DEFAULT 0,imported_streams INTEGER NOT NULL DEFAULT 0,error TEXT NOT NULL DEFAULT '',updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
  CREATE TABLE IF NOT EXISTS validation_results(stream_id INTEGER PRIMARY KEY REFERENCES streams(id) ON DELETE CASCADE,status TEXT NOT NULL,http_status INTEGER NOT NULL DEFAULT 0,detail TEXT NOT NULL DEFAULT '',checked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
- CREATE TABLE IF NOT EXISTS package_exports(id INTEGER PRIMARY KEY,playlist_id INTEGER NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,package_count INTEGER NOT NULL,format TEXT NOT NULL,manifest TEXT NOT NULL DEFAULT '');`
+ CREATE TABLE IF NOT EXISTS package_exports(id INTEGER PRIMARY KEY,playlist_id INTEGER NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,package_count INTEGER NOT NULL,format TEXT NOT NULL,manifest TEXT NOT NULL DEFAULT '');
+ CREATE TABLE IF NOT EXISTS stream_edit_batches(id INTEGER PRIMARY KEY,playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,operation TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,undone_at TEXT);
+ CREATE TABLE IF NOT EXISTS stream_edit_history(id INTEGER PRIMARY KEY,batch_id INTEGER NOT NULL REFERENCES stream_edit_batches(id) ON DELETE CASCADE,stream_id INTEGER NOT NULL REFERENCES streams(id) ON DELETE CASCADE,field TEXT NOT NULL,old_value TEXT NOT NULL,new_value TEXT NOT NULL);`
  if _,e=db.Exec(schema);e!=nil{db.Close();return nil,"",fmt.Errorf("schema SQLite: %w",e)};return &Store{db},path,nil
 }
 type Dashboard struct{Playlists int64 `json:"playlists"`;Streams int64 `json:"streams"`;Groups int64 `json:"groups"`;DatabasePath string `json:"databasePath"`}
