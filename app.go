@@ -135,7 +135,7 @@ func(a *App)RefreshRemoteSource(id int64)(int64,error){
  if err=evolution.ValidateRemoteURL(rawURL);err!=nil{return 0,err}
  req,err:=http.NewRequestWithContext(a.ctx,http.MethodGet,rawURL,nil);if err!=nil{return 0,err}
  req.Header.Set("User-Agent","XC_VM-Organizer/1.0");client:=&http.Client{Timeout:45*time.Second}
- resp,err:=client.Do(req);if err!=nil{evolution.MarkSource(a.store.DB,id,"FALHOU","Falha de rede ou timeout");return 0,fmt.Errorf("não foi possível baixar a fonte: %w",err)}
+ resp,err:=client.Do(req);if err!=nil{evolution.MarkSource(a.store.DB,id,"FALHOU","Falha de rede ou timeout");return 0,fmt.Errorf("falha de rede ou timeout ao acessar a fonte; detalhes de acesso foram ocultados")}
  defer resp.Body.Close()
  if resp.StatusCode<200||resp.StatusCode>=300{evolution.MarkSource(a.store.DB,id,"FALHOU",fmt.Sprintf("HTTP %d",resp.StatusCode));return 0,fmt.Errorf("a fonte respondeu HTTP %d",resp.StatusCode)}
  base,err:=os.UserConfigDir();if err!=nil{return 0,err};dir:=filepath.Join(base,"XC_VM Organizer","remote-cache");if err=os.MkdirAll(dir,0755);err!=nil{return 0,err}
@@ -192,6 +192,7 @@ func(a *App)RestoreDatabaseBackup()error{
  old:=a.dbPath+".pre-restore";_ = os.Remove(old)
  if _,err=a.store.DB.Exec("PRAGMA wal_checkpoint(FULL)");err!=nil{os.Remove(temp);return err}
  if err=a.store.DB.Close();err!=nil{os.Remove(temp);return err}
+ _ = os.Remove(a.dbPath+"-wal");_ = os.Remove(a.dbPath+"-shm")
  if err=os.Rename(a.dbPath,old);err!=nil{a.store,_,_=database.Open();os.Remove(temp);return err}
  if err=os.Rename(temp,a.dbPath);err!=nil{_ = os.Rename(old,a.dbPath);a.store,_,_=database.Open();return err}
  s,p,err:=database.Open();if err!=nil{_ = os.Remove(a.dbPath);_ = os.Rename(old,a.dbPath);a.store,_,_=database.Open();return err}
