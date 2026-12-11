@@ -18,6 +18,7 @@ import (
  "xcvm-organizer/internal/diagnostics"
  "xcvm-organizer/internal/editor"
  "xcvm-organizer/internal/evolution"
+ "xcvm-organizer/internal/epg"
  "xcvm-organizer/internal/importer"
  "xcvm-organizer/internal/workflow"
  "github.com/wailsapp/wails/v2/pkg/runtime"
@@ -216,6 +217,45 @@ func(a *App)RestoreDatabaseBackup()error{
  }
  a.store=s;a.dbPath=p
  return nil
+}
+
+
+type EPGSummary struct {
+ Channels int64 `json:"channels"`
+ Programmes int64 `json:"programmes"`
+ Matched int64 `json:"matched"`
+ Unmatched int64 `json:"unmatched"`
+}
+func(a *App)ImportXMLTV()(EPGSummary,error){
+ if a.store==nil{return EPGSummary{},fmt.Errorf("banco não inicializado")}
+ path,err:=runtime.OpenFileDialog(a.ctx,runtime.OpenDialogOptions{Title:"Importar guia XMLTV",Filters:[]runtime.FileFilter{{DisplayName:"Guia XMLTV",Pattern:"*.xml;*.xmltv"}}})
+ if err!=nil||path==""{return EPGSummary{},err}
+ info,err:=os.Stat(path);if err!=nil{return EPGSummary{},err};if info.Size()>512*1024*1024{return EPGSummary{},fmt.Errorf("arquivo XMLTV excede o limite de 512 MiB")}
+ file,err:=os.Open(path);if err!=nil{return EPGSummary{},err};defer file.Close()
+ tx,err:=a.store.DB.Begin();if err!=nil{return EPGSummary{},err};defer tx.Rollback()
+ for _,q:=range []string{
+  "CREATE TEMP TABLE IF NOT EXISTS stage_epg_channels(id TEXT PRIMARY KEY,name TEXT NOT NULL,icon TEXT NOT NULL)",
+  "CREATE TEMP TABLE IF NOT EXISTS stage_epg_programmes(channel_id TEXT NOT NULL,start_time TEXT NOT NULL,stop_time TEXT NOT NULL,title TEXT NOT NULL,description TEXT NOT NULL)",
+  "DELETE FROM stage_epg_channels","DELETE FROM stage_epg_programmes",
+ }{if _,err=tx.Exec(q);err!=nil{return EPGSummary{},err}}
+ chStmt,err:=tx.Prepare("INSERT OR REPLACE INTO stage_epg_channels(id,name,icon) VALUES(?,?,?)");if err!=nil{return EPGSummary{},err};defer chStmt.Close()
+ prStmt,err:=tx.Prepare("INSERT INTO stage_epg_programmes(channel_id,start_time,stop_time,title,description) VALUES(?,?,?,?,?)");if err!=nil{return EPGSummary{},err};defer prStmt.Close()
+ channels,programmes,err:=epg.Parse(file,func(c epg.Channel)error{_,e:=chStmt.Exec(c.ID,c.Name,c.Icon);return e},func(p epg.Programme)error{_,e:=prStmt.Exec(p.ChannelID,p.Start,p.Stop,p.Title,p.Description);return e})
+ if err!=nil{return EPGSummary{},err}
+ for _,q:=range []string{"DELETE FROM epg_programmes","DELETE FROM epg_channels","INSERT INTO epg_channels(id,name,icon) SELECT id,name,icon FROM stage_epg_channels","INSERT INTO epg_programmes(channel_id,start_time,stop_time,title,description) SELECT channel_id,start_time,stop_time,title,description FROM stage_epg_programmes"}{if _,err=tx.Exec(q);err!=nil{return EPGSummary{},err}}
+ if err=tx.Commit();err!=nil{return EPGSummary{},err}
+ return EPGSummary{Channels:channels,Programmes:programmes},nil
+}
+func(a *App)GetEPGSummary(playlistID int64)(EPGSummary,error){
+ if a.store==nil{return EPGSummary{},fmt.Errorf("banco não inicializado")}
+ var out EPGSummary
+ if err:=a.store.DB.QueryRow("SELECT COUNT(*) FROM epg_channels").Scan(&out.Channels);err!=nil{return out,err}
+ if err:=a.store.DB.QueryRow("SELECT COUNT(*) FROM epg_programmes").Scan(&out.Programmes);err!=nil{return out,err}
+ if playlistID>0{
+  if err:=a.store.DB.QueryRow("SELECT COUNT(DISTINCT s.id) FROM streams s JOIN epg_channels c ON c.id=s.tvg_id WHERE s.playlist_id=? AND s.tvg_id<>''",playlistID).Scan(&out.Matched);err!=nil{return out,err}
+  if err:=a.store.DB.QueryRow("SELECT COUNT(*) FROM streams s WHERE s.playlist_id=? AND s.tvg_id<>'' AND NOT EXISTS(SELECT 1 FROM epg_channels c WHERE c.id=s.tvg_id)",playlistID).Scan(&out.Unmatched);err!=nil{return out,err}
+ }
+ return out,nil
 }
 
 func(a *App)GetSourceRevisions(sourceID int64)([]evolution.SourceRevision,error){if a.store==nil{return nil,fmt.Errorf("banco não inicializado")};return evolution.SourceRevisions(a.store.DB,sourceID)}
