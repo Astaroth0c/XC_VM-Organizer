@@ -116,3 +116,4 @@ h1 { margin-bottom: 7px; font: 600 29px 'Space Grotesk'; letter-spacing: -.8px; 
 .compare-kind.removed{background:#4b2c37;color:#ff9db0}
 .compare-kind.changed{background:#332d55;color:#c0afff}
 @media(max-width:700px){.compare-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.compare-controls{align-items:stretch;flex-direction:column}.compare-controls label{min-width:0;width:100%}.compare-arrow{display:none}}
+.compare-kind.ambiguous{background:#4b3c25;color:#ffd18a}
