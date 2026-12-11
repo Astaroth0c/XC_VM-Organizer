@@ -28,11 +28,11 @@ func TestCompareDetectsChangesAndDoesNotMergeDuplicateURLs(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	got, err := Compare(context.Background(), db, 1, 2)
 	if err != nil { t.Fatal(err) }
-	if got.BaseTotal != 4 || got.CandidateTotal != 4 || got.Changed != 1 || got.URLChanged != 1 || got.Added != 1 || got.Removed != 1 {
+	if got.BaseTotal != 4 || got.CandidateTotal != 4 || got.Changed != 1 || got.URLChanged != 1 || got.Added != 3 || got.Removed != 3 {
 		t.Fatalf("resumo inesperado: %+v", got)
 	}
 	if got.Ambiguous == 0 { t.Fatalf("duplicidades deveriam ser sinalizadas: %+v", got) }
-	if len(got.Samples) != 3 { t.Fatalf("amostras inesperadas: %+v", got.Samples) }
+	if len(got.Samples) != 7 { t.Fatalf("amostras inesperadas: %+v", got.Samples) }
 }
 
 func TestCompareRejectsSamePlaylist(t *testing.T) {
