@@ -98,29 +98,35 @@ func ApplyTransform(ctx context.Context, db *sql.DB, playlistID int64, field, ma
 	var re *regexp.Regexp
 	var err error
 	if matchType=="regex" { re,err=regexp.Compile(pattern);if err!=nil{return 0,err} }
+	if matchType=="contains" { re=regexp.MustCompile("(?i)"+regexp.QuoteMeta(pattern)) }
 	tx,err:=db.BeginTx(ctx,nil);if err!=nil{return 0,err};defer tx.Rollback()
 	batchID,err:=createBatch(ctx,tx,playlistID,"Regra automática");if err!=nil{return 0,err}
-	rows,err:=tx.QueryContext(ctx,"SELECT id,name,group_title,raw_extinf FROM streams WHERE playlist_id=? ORDER BY position",playlistID);if err!=nil{return 0,err}
-	type item struct{id int64;name,category,raw string};items:=[]item{}
-	for rows.Next(){var x item;if err=rows.Scan(&x.id,&x.name,&x.category,&x.raw);err!=nil{rows.Close();return 0,err};items=append(items,x)}
-	if err=rows.Err();err!=nil{rows.Close();return 0,err};rows.Close()
 	changed:=0
-	for _,x:=range items{
-		old:=x.name;if field=="group_title"{old=x.category}
-		matched:=false
-		switch matchType{case "contains":matched=strings.Contains(strings.ToLower(old),strings.ToLower(pattern));case "equals":matched=strings.EqualFold(strings.TrimSpace(old),strings.TrimSpace(pattern));case "regex":matched=re.MatchString(old)}
-		if !matched{continue}
-		next:=replacement
-		if matchType=="contains"{next=strings.ReplaceAll(old,pattern,replacement)}
-		if matchType=="regex"{next=re.ReplaceAllString(old,replacement)}
-		if next==old{continue}
-		newRaw:=x.raw
-		if field=="group_title"{newRaw=rewriteCategoryEXTINF(x.raw,next)}else{newRaw=rewriteNameEXTINF(x.raw,next)}
-		column:="name";if field=="group_title"{column="group_title"}
-		if _,err=tx.ExecContext(ctx,"INSERT INTO stream_edit_history(batch_id,stream_id,field,old_value,new_value) VALUES(?,?,?,?,?)",batchID,x.id,column,old,next);err!=nil{return changed,err}
-		if newRaw!=x.raw{if _,err=tx.ExecContext(ctx,"INSERT INTO stream_edit_history(batch_id,stream_id,field,old_value,new_value) VALUES(?,?,'raw_extinf',?,?)",batchID,x.id,x.raw,newRaw);err!=nil{return changed,err}}
-		if _,err=tx.ExecContext(ctx,"UPDATE streams SET "+column+"=?,raw_extinf=? WHERE id=? AND playlist_id=?",next,newRaw,x.id,playlistID);err!=nil{return changed,err}
-		changed++
+	var lastID int64
+	for {
+		rows,e:=tx.QueryContext(ctx,"SELECT id,name,group_title,raw_extinf FROM streams WHERE playlist_id=? AND id>? ORDER BY id LIMIT 500",playlistID,lastID)
+		if e!=nil{return changed,e}
+		type item struct{id int64;name,category,raw string};items:=[]item{}
+		for rows.Next(){var x item;if e=rows.Scan(&x.id,&x.name,&x.category,&x.raw);e!=nil{rows.Close();return changed,e};items=append(items,x)}
+		if e=rows.Err();e!=nil{rows.Close();return changed,e};if e=rows.Close();e!=nil{return changed,e}
+		if len(items)==0{break}
+		lastID=items[len(items)-1].id
+		for _,x:=range items{
+			old:=x.name;if field=="group_title"{old=x.category}
+			matched:=false
+			switch matchType{case "contains":matched=re.MatchString(old);case "equals":matched=strings.EqualFold(strings.TrimSpace(old),strings.TrimSpace(pattern));case "regex":matched=re.MatchString(old)}
+			if !matched{continue}
+			next:=replacement
+			if matchType=="contains"||matchType=="regex"{next=re.ReplaceAllString(old,replacement)}
+			if next==old{continue}
+			newRaw:=x.raw
+			if field=="group_title"{newRaw=rewriteCategoryEXTINF(x.raw,next)}else{newRaw=rewriteNameEXTINF(x.raw,next)}
+			column:="name";if field=="group_title"{column="group_title"}
+			if _,err=tx.ExecContext(ctx,"INSERT INTO stream_edit_history(batch_id,stream_id,field,old_value,new_value) VALUES(?,?,?,?,?)",batchID,x.id,column,old,next);err!=nil{return changed,err}
+			if newRaw!=x.raw{if _,err=tx.ExecContext(ctx,"INSERT INTO stream_edit_history(batch_id,stream_id,field,old_value,new_value) VALUES(?,?,'raw_extinf',?,?)",batchID,x.id,x.raw,newRaw);err!=nil{return changed,err}}
+			if _,err=tx.ExecContext(ctx,"UPDATE streams SET "+column+"=?,raw_extinf=? WHERE id=? AND playlist_id=?",next,newRaw,x.id,playlistID);err!=nil{return changed,err}
+			changed++
+		}
 	}
 	if err=tx.Commit();err!=nil{return 0,err};return changed,nil
 }
