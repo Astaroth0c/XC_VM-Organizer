@@ -44,3 +44,9 @@ func cleanEXTINFValue(value string) string {
 	value = strings.ReplaceAll(value, "\n", " ")
 	return strings.TrimSpace(value)
 }
+
+func rewriteNameEXTINF(raw,name string)string{
+	comma:=strings.Index(raw,",")
+	if comma<0{return raw}
+	return raw[:comma+1]+cleanEXTINFValue(name)
+}
