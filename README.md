@@ -22,7 +22,18 @@ Aplicativo desktop para importar, explorar, validar, empacotar e exportar playli
 - [x] Pausa segura e retomada de validações: resultados são gravados em lotes e canais já verificados são ignorados ao continuar
 - [ ] Testes de carga automatizados com listas de 150 MB, 500 MB e 1 GB
 
-- [x] Edição individual/em massa com histórico reversível e sincronização de metadados EXTINF\n- [x] Comparação de revisões com aplicação seletiva e desfazer\n- [x] Fontes remotas com atualização manual e atualização automática opcional a cada 24 horas enquanto o app estiver aberto\n- [x] Montador de playlists a partir de seleções de canais de diferentes listas\n- [x] Deduplicação assistida por URL, TVG ID e nome, com escolha de registro canônico sem exclusão automática\n- [x] Motor de regras por trecho, igualdade ou expressão regular, com prévia e aplicação reversível\n- [x] Histórico de validação e resumo de canais que mudaram de estado\n- [x] Backup SQLite consistente e restauração com preservação do banco anterior\n\n> Os módulos de evolução acima estão na branch `feat/full-product-evolution`; ainda precisam da rodada integrada de build e validação no Windows antes de serem considerados estáveis.\n\n## Dados locais
+- [x] Edição individual/em massa com histórico reversível e sincronização de metadados EXTINF
+- [x] Comparação de revisões com aplicação seletiva e desfazer
+- [x] Fontes remotas com atualização manual e atualização automática opcional a cada 24 horas enquanto o app estiver aberto
+- [x] Montador de playlists a partir de seleções de canais de diferentes listas
+- [x] Deduplicação assistida por URL, TVG ID e nome, com escolha de registro canônico sem exclusão automática
+- [x] Motor de regras por trecho, igualdade ou expressão regular, com prévia e aplicação reversível
+- [x] Histórico de validação e resumo de canais que mudaram de estado
+- [x] Backup SQLite consistente e restauração com preservação do banco anterior
+
+> Os módulos de evolução acima estão na branch `feat/full-product-evolution`; ainda precisam da rodada integrada de build e validação no Windows antes de serem considerados estáveis.
+
+## Dados locais
 No Windows, o banco fica em `%APPDATA%\\XC_VM Organizer\\organizer.db`. As playlists originais não são alteradas.
 
 ## Desenvolvimento
