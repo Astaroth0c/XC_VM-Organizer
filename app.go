@@ -165,7 +165,7 @@ func(a *App)ApplyOrganizerRule(playlistID,ruleID int64)(int,error){
  var field,matchType,pattern,replacement string;var enabled int
  if err:=a.store.DB.QueryRow("SELECT field,match_type,pattern,replacement,enabled FROM organizer_rules WHERE id=?",ruleID).Scan(&field,&matchType,&pattern,&replacement,&enabled);err!=nil{return 0,err}
  if enabled!=1{return 0,fmt.Errorf("esta regra está desativada")}
- return editor.ApplyTransform(a.ctx,a.store.DB,playlistID,field,matchType,pattern,replacement)
+ if field=="category"{field="group_title"}\n return editor.ApplyTransform(a.ctx,a.store.DB,playlistID,field,matchType,pattern,replacement)
 }
 func(a *App)GetMonitoringSummary(playlistID int64)(map[string]int64,error){if a.store==nil{return nil,fmt.Errorf("banco não inicializado")};return evolution.MonitoringSummary(a.store.DB,playlistID)}
 
@@ -198,3 +198,7 @@ func(a *App)RestoreDatabaseBackup()error{
  a.store=s;a.dbPath=p
  return nil
 }
+
+func(a *App)GetSourceRevisions(sourceID int64)([]evolution.SourceRevision,error){if a.store==nil{return nil,fmt.Errorf("banco não inicializado")};return evolution.SourceRevisions(a.store.DB,sourceID)}
+func(a *App)SetDuplicateCanonical(kind,key string,streamID int64)error{if a.store==nil{return fmt.Errorf("banco não inicializado")};return evolution.SetDuplicateCanonical(a.store.DB,kind,key,streamID)}
+func(a *App)GetDuplicateCanonical(kind,key string)(int64,error){if a.store==nil{return 0,fmt.Errorf("banco não inicializado")};return evolution.GetDuplicateCanonical(a.store.DB,kind,key)}
