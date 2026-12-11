@@ -10,6 +10,7 @@ Aplicativo desktop para importar, explorar, validar, empacotar e exportar playli
 ## Funcionalidades
 - [x] Importação sequencial M3U/M3U8 em lotes, sem alterar o original
 - [x] Biblioteca de playlists e consulta paginada de canais
+- [x] Diagnóstico somente leitura: nomes/categorias ausentes, URLs inválidas, protocolos não HTTP, metadados TVG incompletos e URLs repetidas (sem mesclar canais automaticamente)
 - [x] Filtro por categoria e pesquisa por nome, URL e TVG ID
 - [x] Validação HTTP em lotes de 500 registros, até 20 workers e estados ACTIVE / INACTIVE / INDETERMINATE
 - [x] Persistência dos resultados da validação
@@ -41,3 +42,15 @@ wails dev
 - ACTIVE indica resposta HTTP bem-sucedida; INACTIVE é reservado a respostas 404/410. Falhas temporárias, autenticação e rate limit ficam como INDETERMINATE.
 - Cada arquivo M3U e M3U Plus é limitado a 10 MiB; uma entrada individual que ultrapasse o limite gera erro explícito.
 - O ZIP é gerado sob demanda e não duplica as linhas dos canais no banco.
+
+
+## Evolução do produto
+
+O plano completo está em [docs/ROADMAP.md](docs/ROADMAP.md). A evolução será entregue em etapas verificáveis, preservando a base atual e mantendo os dados originais intactos.
+
+## Plataformas
+
+- Windows e Linux: aplicativos desktop nativos baseados em Wails.
+- Android: cliente móvel separado, com interface responsiva e fluxo de arquivos adaptado a permissões e armazenamento Android. O Wails v2 atual não gera APK; a implementação Android será feita como alvo próprio, compartilhando contratos e regras de negócio quando tecnicamente viável.
+- iOS não faz parte do escopo atual.
+
