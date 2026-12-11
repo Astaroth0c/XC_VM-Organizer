@@ -179,7 +179,7 @@ func(a *App)GetMonitoringSummary(playlistID int64)(map[string]int64,error){if a.
 // Database backup and restore
 func(a *App)CreateDatabaseBackup()(string,error){
  if a.store==nil{return "",fmt.Errorf("banco não inicializado")}
- dest,err:=runtime.SaveFileDialog(a.ctx,runtime.SaveDialogOptions{Title:"Salvar backup do XC_VM Organizer",DefaultFilename:"xcvm-backup-"+time.Now().Format("20060102-150405")+".db",Filters:[]runtime.FileFilter{{DisplayName:"Backup SQLite",Pattern:"*.db"}}})
+ dest,err:=runtime.SaveFileDialog(a.ctx,runtime.SaveDialogOptions{Title:"Salvar backup do XC_VM Organizer",DefaultFilename:"xcvm-backup-"+time.Now().Format("20060102-150405.000000000")+".db",Filters:[]runtime.FileFilter{{DisplayName:"Backup SQLite",Pattern:"*.db"}}})
  if err!=nil||dest==""{return "",err}
  if _,err=os.Stat(dest);err==nil{return "",fmt.Errorf("já existe um arquivo nesse caminho; escolha outro nome")}
  if _,err=a.store.DB.Exec("PRAGMA wal_checkpoint(FULL)");err!=nil{return "",err}
@@ -202,7 +202,11 @@ func(a *App)RestoreDatabaseBackup()error{
  if err=os.Rename(a.dbPath,old);err!=nil{a.store,_,_=database.Open();os.Remove(temp);return err}
  if err=os.Rename(temp,a.dbPath);err!=nil{_ = os.Rename(old,a.dbPath);a.store,_,_=database.Open();return err}
  s,p,err:=database.Open();if err!=nil{_ = os.Remove(a.dbPath);_ = os.Rename(old,a.dbPath);a.store,_,_=database.Open();return err}
- if err=evolution.Init(s.DB);err!=nil{s.DB.Close();return err}
+ if err=evolution.Init(s.DB);err!=nil{
+  s.DB.Close();_ = os.Remove(a.dbPath);_ = os.Rename(old,a.dbPath)
+  a.store,_,_=database.Open();if a.store!=nil{_ = evolution.Init(a.store.DB)}
+  return err
+ }
  a.store=s;a.dbPath=p
  return nil
 }
