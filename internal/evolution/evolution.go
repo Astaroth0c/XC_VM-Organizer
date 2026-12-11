@@ -111,7 +111,7 @@ func ListRemoteSources(db *sql.DB) ([]RemoteSource,error) {
 	rows,err:=db.Query(`SELECT s.id,s.name,s.url,s.created_at,s.last_checked_at,s.last_status,s.last_error,s.current_playlist_id,
 	(SELECT COUNT(*) FROM source_revisions r WHERE r.source_id=s.id) FROM remote_sources s ORDER BY s.id DESC`)
 	if err!=nil{return nil,err};defer rows.Close();out:=[]RemoteSource{}
-	for rows.Next(){var x RemoteSource;if err=rows.Scan(&x.ID,&x.Name,&x.URL,&x.CreatedAt,&x.LastCheckedAt,&x.LastStatus,&x.LastError,&x.CurrentPlaylistID,&x.RevisionCount);err!=nil{return nil,err};out=append(out,x)}
+	for rows.Next(){var x RemoteSource;if err=rows.Scan(&x.ID,&x.Name,&x.URL,&x.CreatedAt,&x.LastCheckedAt,&x.LastStatus,&x.LastError,&x.CurrentPlaylistID,&x.RevisionCount);err!=nil{return nil,err};x.DisplayURL=maskURL(x.URL);out=append(out,x)}
 	return out,rows.Err()
 }
 func maskURL(raw string) string { u,err:=url.Parse(raw);if err!=nil{return "(URL cadastrada)"};if u.RawQuery!=""{u.RawQuery="credenciais ocultas"};return u.String() }
@@ -123,6 +123,7 @@ func LinkRevision(db *sql.DB,sourceID,playlistID int64) error {
 	tx,err:=db.Begin();if err!=nil{return err};defer tx.Rollback()
 	if _,err=tx.Exec("INSERT INTO source_revisions(source_id,playlist_id) VALUES(?,?)",sourceID,playlistID);err!=nil{return err}
 	if _,err=tx.Exec("UPDATE remote_sources SET current_playlist_id=?,last_status='IMPORTANDO',last_error='' WHERE id=?",playlistID,sourceID);err!=nil{return err}
+	if _,err=tx.Exec("UPDATE playlists SET source_path=? WHERE id=?",fmt.Sprintf("remote://source/%d",sourceID),playlistID);err!=nil{return err}
 	return tx.Commit()
 }
 func FinishRevision(db *sql.DB,playlistID int64,ok bool,detail string) error {
