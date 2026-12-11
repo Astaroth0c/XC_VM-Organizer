@@ -20,6 +20,7 @@ type RemoteSource struct {
 	LastError string `json:"lastError"`
 	CurrentPlaylistID int64 `json:"currentPlaylistId"`
 	RevisionCount int64 `json:"revisionCount"`
+	AutoUpdate bool `json:"autoUpdate"`
 }
 
 type DuplicateGroup struct {
@@ -92,7 +93,9 @@ func Init(db *sql.DB) error {
 	BEGIN INSERT INTO validation_history(stream_id,status,http_status,detail,checked_at)
 	VALUES(NEW.stream_id,NEW.status,NEW.http_status,NEW.detail,NEW.checked_at); END;
 	`)
-	return err
+	if err!=nil{return err}
+	if _,e:=db.Exec("ALTER TABLE remote_sources ADD COLUMN auto_update INTEGER NOT NULL DEFAULT 0");e!=nil&&!strings.Contains(strings.ToLower(e.Error()),"duplicate column"){return e}
+	return nil
 }
 
 func ValidateRemoteURL(raw string) error {
@@ -113,9 +116,9 @@ func AddRemoteSource(db *sql.DB, name, rawURL string) (int64,error) {
 }
 func ListRemoteSources(db *sql.DB) ([]RemoteSource,error) {
 	rows,err:=db.Query(`SELECT s.id,s.name,s.url,s.created_at,s.last_checked_at,s.last_status,s.last_error,s.current_playlist_id,
-	(SELECT COUNT(*) FROM source_revisions r WHERE r.source_id=s.id) FROM remote_sources s ORDER BY s.id DESC`)
+	(SELECT COUNT(*) FROM source_revisions r WHERE r.source_id=s.id),s.auto_update FROM remote_sources s ORDER BY s.id DESC`)
 	if err!=nil{return nil,err};defer rows.Close();out:=[]RemoteSource{}
-	for rows.Next(){var x RemoteSource;if err=rows.Scan(&x.ID,&x.Name,&x.URL,&x.CreatedAt,&x.LastCheckedAt,&x.LastStatus,&x.LastError,&x.CurrentPlaylistID,&x.RevisionCount);err!=nil{return nil,err};x.DisplayURL=maskURL(x.URL);out=append(out,x)}
+	for rows.Next(){var x RemoteSource;if err=rows.Scan(&x.ID,&x.Name,&x.URL,&x.CreatedAt,&x.LastCheckedAt,&x.LastStatus,&x.LastError,&x.CurrentPlaylistID,&x.RevisionCount,&x.AutoUpdate);err!=nil{return nil,err};x.DisplayURL=maskURL(x.URL);out=append(out,x)}
 	return out,rows.Err()
 }
 func maskURL(raw string) string { u,err:=url.Parse(raw);if err!=nil{return "(URL cadastrada)"};if u.RawQuery!=""{u.RawQuery="credenciais ocultas"};return u.String() }
@@ -237,3 +240,9 @@ func SetDuplicateCanonical(db *sql.DB,kind,key string,streamID int64)error{
  return err
 }
 func GetDuplicateCanonical(db *sql.DB,kind,key string)(int64,error){var id int64;err:=db.QueryRow("SELECT canonical_stream_id FROM duplicate_decisions WHERE kind=? AND match_key=?",kind,strings.ToLower(strings.TrimSpace(key))).Scan(&id);return id,err}
+
+func SetRemoteAutoUpdate(db *sql.DB,id int64,enabled bool)error{value:=0;if enabled{value=1};_,err:=db.Exec("UPDATE remote_sources SET auto_update=? WHERE id=?",value,id);return err}
+func AutoUpdateCandidates(db *sql.DB)([]int64,error){
+ rows,err:=db.Query("SELECT id FROM remote_sources WHERE auto_update=1 AND (last_checked_at='' OR datetime(last_checked_at)<=datetime('now','-1 day')) ORDER BY id")
+ if err!=nil{return nil,err};defer rows.Close();ids:=[]int64{};for rows.Next(){var id int64;if err=rows.Scan(&id);err!=nil{return nil,err};ids=append(ids,id)};return ids,rows.Err()
+}
