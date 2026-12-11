@@ -29,8 +29,32 @@ func Open()(*Store,string,error){
  CREATE TABLE IF NOT EXISTS playlist_revision_history(id INTEGER PRIMARY KEY,batch_id INTEGER NOT NULL REFERENCES playlist_revision_batches(id) ON DELETE CASCADE,action TEXT NOT NULL,stream_id INTEGER NOT NULL,snapshot TEXT NOT NULL DEFAULT '');`
  if _,e=db.Exec(schema);e!=nil{db.Close();return nil,"",fmt.Errorf("schema SQLite: %w",e)};return &Store{db},path,nil
 }
-type Dashboard struct{Playlists int64 `json:"playlists"`;Streams int64 `json:"streams"`;Groups int64 `json:"groups"`;DatabasePath string `json:"databasePath"`}
-func(s *Store)Dashboard(path string)(Dashboard,error){var d Dashboard;d.DatabasePath=path;for q,p:=range map[string]*int64{"SELECT COUNT(*) FROM playlists":&d.Playlists,"SELECT COUNT(*) FROM streams":&d.Streams,"SELECT COUNT(DISTINCT group_title) FROM streams WHERE group_title<>''":&d.Groups}{if e:=s.DB.QueryRow(q).Scan(p);e!=nil{return d,e}};return d,nil}
+type Dashboard struct{
+ Playlists int64 `json:"playlists"`
+ Streams int64 `json:"streams"`
+ Groups int64 `json:"groups"`
+ Packages int64 `json:"packages"`
+ Active int64 `json:"active"`
+ Inactive int64 `json:"inactive"`
+ Indeterminate int64 `json:"indeterminate"`
+ EPGChannels int64 `json:"epgChannels"`
+ DatabasePath string `json:"databasePath"`
+}
+func(s *Store)Dashboard(path string)(Dashboard,error){
+ var d Dashboard;d.DatabasePath=path
+ queries:=[]struct{q string;v *int64}{
+ {"SELECT COUNT(*) FROM playlists",&d.Playlists},
+ {"SELECT COUNT(*) FROM streams",&d.Streams},
+ {"SELECT COUNT(DISTINCT group_title) FROM streams WHERE group_title<>''",&d.Groups},
+ {"SELECT COALESCE(SUM(package_count),0) FROM package_exports",&d.Packages},
+ {"SELECT COUNT(*) FROM validation_results WHERE status='ACTIVE'",&d.Active},
+ {"SELECT COUNT(*) FROM validation_results WHERE status='INACTIVE'",&d.Inactive},
+ {"SELECT COUNT(*) FROM validation_results WHERE status NOT IN ('ACTIVE','INACTIVE')",&d.Indeterminate},
+ {"SELECT COUNT(*) FROM epg_channels",&d.EPGChannels},
+ }
+ for _,item:=range queries{if e:=s.DB.QueryRow(item.q).Scan(item.v);e!=nil{return d,e}}
+ return d,nil
+}
 type Playlist struct{ID int64 `json:"id"`;Name string `json:"name"`;SourcePath string `json:"sourcePath"`;FileSize int64 `json:"fileSize"`;ImportedAt string `json:"importedAt"`;StreamCount int64 `json:"streamCount"`}
 type Category struct{Title string `json:"title"`;Count int64 `json:"count"`}
 type Stream struct{ID int64 `json:"id"`;Position int `json:"position"`;Name string `json:"name"`;URL string `json:"url"`;GroupTitle string `json:"groupTitle"`;TVGID string `json:"tvgId"`;TVGName string `json:"tvgName"`;TVGLogo string `json:"tvgLogo"`}
