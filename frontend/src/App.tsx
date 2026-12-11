@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import './App.css';
-import { GetDashboard, SelectPlaylist, StartImport, GetPlaylists, GetCategories, GetStreams, StartValidation, StopValidation, GetValidationSummary, ExportPackages } from '../wailsjs/go/main/App';
+import { GetDashboard, SelectPlaylist, StartImport, GetPlaylists, GetCategories, GetStreams, StartValidation, StopValidation, GetValidationSummary, ExportPackages, GetPlaylistDiagnostics } from '../wailsjs/go/main/App';
 import { EventsOn } from '../wailsjs/runtime/runtime';
 
-type Page='Visão geral'|'Playlists'|'Organização'|'Validação'|'Pacotes'|'Exportações';
+type Page='Visão geral'|'Playlists'|'Organização'|'Diagnóstico'|'Validação'|'Pacotes'|'Exportações';
 type Dashboard={playlists:number;streams:number;groups:number;databasePath:string};
 type Progress={processedBytes:number;totalBytes:number;streams:number;percent:number};
 type Playlist={id:number;name:string;sourcePath:string;fileSize:number;importedAt:string;streamCount:number};
 type Category={title:string;count:number};
 type Stream={id:number;position:number;name:string;url:string;groupTitle:string;tvgId:string;tvgName:string;tvgLogo:string};
 type StreamPage={items:Stream[];total:number;limit:number;offset:number};
-const nav:Page[]=['Visão geral','Playlists','Organização','Validação','Pacotes','Exportações'];
+type DiagnosticFinding={streamId:number;name:string;url:string;problem:string};
+type DiagnosticReport={playlistId:number;total:number;missingName:number;missingCategory:number;invalidUrl:number;nonHttpUrl:number;incompleteTvg:number;duplicateUrlGroups:number;duplicateUrlStreams:number;findings:DiagnosticFinding[]};
+const nav:Page[]=['Visão geral','Playlists','Organização','Diagnóstico','Validação','Pacotes','Exportações'];
 const fmt=(n:number)=>n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB';
 function App(){
  const selectedPlaylistRef=useRef(0);
@@ -19,6 +21,7 @@ function App(){
  const [playlists,setPlaylists]=useState<Playlist[]>([]),[selectedPlaylist,setSelectedPlaylist]=useState(0),[categories,setCategories]=useState<Category[]>([]);
  const [category,setCategory]=useState(''),[search,setSearch]=useState(''),[streams,setStreams]=useState<StreamPage>({items:[],total:0,limit:100,offset:0}),[loadingData,setLoadingData]=useState(false);
  const [validation,setValidation]=useState({active:0,inactive:0,indeterminate:0,unchecked:0}),[validating,setValidating]=useState(false),[validationProgress,setValidationProgress]=useState({total:0,done:0,active:0,inactive:0,indeterminate:0});
+ const [diagnosticReport,setDiagnosticReport]=useState<DiagnosticReport|null>(null),[diagnosing,setDiagnosing]=useState(false);
  useEffect(()=>{selectedPlaylistRef.current=selectedPlaylist},[selectedPlaylist]);
  const refresh=async()=>{try{setDashboard(await GetDashboard())}catch(e){setMessage(String(e))}};
  const loadPlaylists=async()=>{try{const rows=await GetPlaylists();setPlaylists(rows);if(rows.length&&!selectedPlaylist)setSelectedPlaylist(rows[0].id)}catch(e){setMessage(String(e))}};
@@ -27,15 +30,16 @@ function App(){
  useEffect(()=>{if(page==='Playlists')loadPlaylists();if(page==='Organização'&&selectedPlaylist)loadOrganization(selectedPlaylist,category,search,0);if(page==='Validação'&&selectedPlaylist)GetValidationSummary(selectedPlaylist).then(v=>setValidation({active:v.active??0,inactive:v.inactive??0,indeterminate:v.indeterminate??0,unchecked:v.unchecked??0})).catch(e=>setMessage(String(e)))},[page,selectedPlaylist]);
  const choose=async()=>{try{const f=await SelectPlaylist();if(f){setPath(f);setMessage('Arquivo selecionado. Pronto para importar.')}}catch(e){setMessage(String(e))}};
  const start=async()=>{if(!path)return;try{setBusy(true);setProgress({processedBytes:0,totalBytes:1,streams:0,percent:0});setMessage('Preparando importação...');await StartImport(path)}catch(e){setBusy(false);setProgress(null);setMessage(String(e))}};
- const desc:Record<Page,string>={'Visão geral':'Gerencie suas listas IPTV em um só lugar.','Playlists':'Consulte as listas importadas e seus dados armazenados.','Organização':'Pesquise canais, filtre categorias e navegue pelos registros do SQLite.','Validação':'Verificação de disponibilidade e integridade dos links.','Pacotes':'Divisão de listas em arquivos menores.','Exportações':'Arquivos M3U e M3U Plus para o XC_VM.'};
+ const desc:Record<Page,string>={'Visão geral':'Gerencie suas listas IPTV em um só lugar.','Playlists':'Consulte as listas importadas e seus dados armazenados.','Organização':'Pesquise canais, filtre categorias e navegue pelos registros do SQLite.','Diagnóstico':'Encontre problemas de metadados, URLs e possíveis duplicidades sem alterar os dados.','Validação':'Verificação de disponibilidade e integridade dos links.','Pacotes':'Divisão de listas em arquivos menores.','Exportações':'Arquivos M3U e M3U Plus para o XC_VM.'};
  const selectPlaylist=(id:number)=>{setSelectedPlaylist(id);setCategory('');setSearch('')};
  const runSearch=()=>loadOrganization(selectedPlaylist,category,search,0);
  const changeCategory=(v:string)=>{setCategory(v);loadOrganization(selectedPlaylist,v,search,0)};
  const pageChange=(offset:number)=>loadOrganization(selectedPlaylist,category,search,offset);
  const activePlaylist=playlists.find(p=>p.id===selectedPlaylist);
+ const runDiagnostics=async()=>{if(!selectedPlaylist)return;setDiagnosing(true);setDiagnosticReport(null);try{setDiagnosticReport(await GetPlaylistDiagnostics(selectedPlaylist));setMessage('Diagnóstico concluído. Nenhum registro foi alterado.')}catch(e){setMessage('Falha no diagnóstico: '+String(e))}finally{setDiagnosing(false)}};
  const startValidation=async()=>{if(!selectedPlaylist)return;setValidating(true);setValidationProgress({total:0,done:0,active:0,inactive:0,indeterminate:0});setMessage('Validação iniciada. Ela pode levar bastante tempo em listas grandes.');try{await StartValidation(selectedPlaylist)}catch(e){setValidating(false);setMessage(String(e))}};
  const exportPackages=async()=>{if(!selectedPlaylist)return;try{const r=await ExportPackages(selectedPlaylist);if(r?.[0])setMessage('Pacotes exportados e ZIP verificado: '+r[0]+' ('+r[1]+' partes)')}catch(e){setMessage('Falha na exportação: '+String(e))}};
- return <div className="app-shell"><aside className="sidebar"><div className="brand"><div className="brand-mark">X</div><div className="brand-copy"><strong>XC_VM <span>ORGANIZER</span></strong><small>PLAYLIST WORKSPACE</small></div></div><div className="nav-caption">WORKSPACE</div><nav className="main-nav">{nav.map((n,i)=><button key={n} className={`nav-item ${page===n?'active':''}`} onClick={()=>setPage(n)}><span className="nav-icon">{['▦','▤','⌘','◉','▧','⇧'][i]}</span><span>{n}</span>{n==='Playlists'&&<span className="nav-count">{dashboard.playlists}</span>}</button>)}</nav><div className="sidebar-bottom"><div className="sidebar-status"><span className="status-dot"/> Banco SQLite local</div><div className="version-label">XC_VM Organizer <span>v0.3.0</span></div></div></aside>
+ return <div className="app-shell"><aside className="sidebar"><div className="brand"><div className="brand-mark">X</div><div className="brand-copy"><strong>XC_VM <span>ORGANIZER</span></strong><small>PLAYLIST WORKSPACE</small></div></div><div className="nav-caption">WORKSPACE</div><nav className="main-nav">{nav.map((n,i)=><button key={n} className={`nav-item ${page===n?'active':''}`} onClick={()=>setPage(n)}><span className="nav-icon">{['▦','▤','⌘','⌕','◉','▧','⇧'][i]}</span><span>{n}</span>{n==='Playlists'&&<span className="nav-count">{dashboard.playlists}</span>}</button>)}</nav><div className="sidebar-bottom"><div className="sidebar-status"><span className="status-dot"/> Banco SQLite local</div><div className="version-label">XC_VM Organizer <span>v0.3.0</span></div></div></aside>
  <main className="main-area"><header className="topbar"><div className="breadcrumb">Workspace <span>/</span> <strong>{page}</strong></div><span className="local-pill"><span className="status-dot"/> PROCESSAMENTO LOCAL</span></header><section className="page-content"><div className="page-heading"><div><div className="eyebrow">CENTRAL DE CONTROLE</div><h1>{page}</h1><p>{desc[page]}</p></div><div className="heading-chip">✦ Seu espaço de trabalho</div></div>
  {page==='Visão geral'&&<><div className="stats-grid"><article className="stat-card"><div className="stat-top">PLAYLISTS</div><div className="stat-value">{dashboard.playlists}</div><div className="stat-foot">Listas no banco local</div></article><article className="stat-card"><div className="stat-top">CANAIS IMPORTADOS</div><div className="stat-value">{dashboard.streams.toLocaleString('pt-BR')}</div><div className="stat-foot">Registros armazenados</div></article><article className="stat-card"><div className="stat-top">CATEGORIAS</div><div className="stat-value">{dashboard.groups}</div><div className="stat-foot">Grupos identificados</div></article><article className="stat-card"><div className="stat-top">PACOTES</div><div className="stat-value">—</div><div className="stat-foot">Módulo em construção</div></article></div>
  <div className="section-title"><div><h2>Importar playlist</h2><p>O arquivo original não será alterado. Os canais serão gravados em lotes no SQLite.</p></div><span className="step-label">ETAPA 01 • IMPORTAÇÃO REAL</span></div>
