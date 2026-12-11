@@ -1,7 +1,7 @@
 name: CI
 
 concurrency:
-  group: xcvm-organizer-ci
+  group: xcvm-organizer-ci-${{ github.event_name }}
   cancel-in-progress: true
 
 on:
