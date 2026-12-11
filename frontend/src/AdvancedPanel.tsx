@@ -24,7 +24,9 @@ export default function AdvancedPanel({page,playlists,selectedPlaylist,onMessage
  const [duplicates,setDuplicates]=useState<DuplicateGroup[]>([]),[canonical,setCanonical]=useState<Record<string,number>>({});
  const [rules,setRules]=useState<Rule[]>([]),[ruleName,setRuleName]=useState('Padronizar categoria'),[ruleField,setRuleField]=useState('category'),[ruleMatch,setRuleMatch]=useState('contains'),[rulePattern,setRulePattern]=useState(''),[ruleReplacement,setRuleReplacement]=useState(''),[rulePreview,setRulePreview]=useState<RulePreview|null>(null);
  const [monitor,setMonitor]=useState<Record<string,number>>({active:0,inactive:0,indeterminate:0,unchecked:0,everChanged:0});
- const [epg,setEpg]=useState({channels:0,programmes:0,matched:0,unmatched:0});\n const [epgPlaylist,setEpgPlaylist]=useState(selectedPlaylist);\n const [epgRows,setEpgRows]=useState<Array<{id:string;name:string;icon:string;programmes:number;matched:boolean}>>([]);
+ const [epg,setEpg]=useState({channels:0,programmes:0,matched:0,unmatched:0});
+ const [epgPlaylist,setEpgPlaylist]=useState(selectedPlaylist);
+ const [epgRows,setEpgRows]=useState<Array<{id:string;name:string;icon:string;programmes:number;matched:boolean}>>([]);
  const [working,setWorking]=useState(false),[duplicatePlaylist,setDuplicatePlaylist]=useState(selectedPlaylist),[monitorPlaylist,setMonitorPlaylist]=useState(selectedPlaylist),[rulePlaylist,setRulePlaylist]=useState(selectedPlaylist);
  const refreshSources=async()=>{try{setSources(await GetRemoteSources())}catch(e){onMessage('Falha ao carregar fontes: '+String(e))}};
  const refreshRules=async()=>{try{setRules(await GetOrganizerRules())}catch(e){onMessage('Falha ao carregar regras: '+String(e))}};
