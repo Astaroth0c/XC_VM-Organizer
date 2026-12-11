@@ -7,7 +7,7 @@ import {
 } from '../wailsjs/go/main/App';
 
 type Playlist={id:number;name:string;streamCount:number;importedAt:string};
-type RemoteSource={id:number;name:string;url:string;createdAt:string;lastCheckedAt:string;lastStatus:string;lastError:string;currentPlaylistId:number;revisionCount:number};
+type RemoteSource={id:number;name:string;url:string;createdAt:string;lastCheckedAt:string;lastStatus:string;lastError:string;currentPlaylistId:number;revisionCount:number;autoUpdate:boolean};
 type Revision={playlistId:number;name:string;createdAt:string;status:string;streamCount:number};
 type Stream={id:number;position:number;name:string;url:string;groupTitle:string;tvgId:string;tvgName:string;tvgLogo:string};
 type StreamPage={items:Stream[];total:number;limit:number;offset:number};
