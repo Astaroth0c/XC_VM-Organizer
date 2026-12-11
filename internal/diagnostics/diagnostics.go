@@ -73,6 +73,7 @@ func Analyze(ctx context.Context, db *sql.DB, playlistID int64) (Report, error) 
 		}
 		if strings.TrimSpace(tvgID) == "" || strings.TrimSpace(tvgName) == "" || strings.TrimSpace(tvgLogo) == "" {
 			report.IncompleteTVG++
+			problems = append(problems, "Metadados TVG incompletos")
 		}
 		if len(problems) > 0 {
 			add(id, name, rawURL, strings.Join(problems, "; "))
