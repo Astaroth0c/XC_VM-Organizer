@@ -7,7 +7,6 @@ import (
  "encoding/json"
  "fmt"
  "io"
- "net"
  "net/http"
  "net/url"
  "os"
@@ -15,6 +14,7 @@ import (
  "strings"
  "sync"
  "time"
+ "xcvm-organizer/internal/streamcheck"
 )
 
 type ValidationSummary struct{Total int `json:"total"`;Done int `json:"done"`;Active int `json:"active"`;Inactive int `json:"inactive"`;Indeterminate int `json:"indeterminate"`}
@@ -35,11 +35,11 @@ func Validate(ctx context.Context, db *sql.DB, playlistID int64, progress func(V
   err = rows.Err(); rows.Close(); if err != nil { return sum, err }; if len(items) == 0 { break }; lastID = items[len(items)-1].id
   type checked struct { item validationItem; status string; code int; detail string }
   results := make(chan checked, len(items)); sem := make(chan struct{}, workerCount); var wg sync.WaitGroup
-  client := &http.Client{Timeout: 9*time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error { if len(via) >= 5 { return fmt.Errorf("muitos redirecionamentos") }; return nil }}
+  client := streamcheck.DefaultClient()
   for _, item := range items {
    if ctx.Err() != nil { break }
    sem <- struct{}{}; wg.Add(1)
-   go func(x validationItem) { defer wg.Done(); defer func(){ <-sem }(); status, code, detail := checkURL(ctx, client, x.url); if ctx.Err()==nil { results <- checked{item:x,status:status,code:code,detail:detail} } }(item)
+   go func(x validationItem) { defer wg.Done(); defer func(){ <-sem }(); checkedResult := streamcheck.Check(ctx, client, x.url); if ctx.Err()==nil { results <- checked{item:x,status:checkedResult.Status,code:checkedResult.Code,detail:checkedResult.Detail} } }(item)
   }
   wg.Wait(); close(results)
   tx, err := db.Begin(); if err != nil { return sum, err }
@@ -55,11 +55,6 @@ func Validate(ctx context.Context, db *sql.DB, playlistID int64, progress func(V
  }
  return sum, nil
 }
-func checkURL(ctx context.Context,c *http.Client,raw string)(string,int,string){u,e:=url.Parse(raw);if e!=nil||u.Scheme==""||u.Host==""{return "INDETERMINATE",0,"URL inválida"};if u.Scheme!="http"&&u.Scheme!="https"{return "INDETERMINATE",0,"Protocolo não HTTP"}
- req,e:=http.NewRequestWithContext(ctx,http.MethodGet,raw,nil);if e!=nil{return "INDETERMINATE",0,e.Error()};req.Header.Set("Range","bytes=0-1023");req.Header.Set("User-Agent","XC_VM-Organizer/1.0");resp,e:=c.Do(req);if e!=nil{var ne net.Error;if ok:=asNetError(e,&ne);ok&&ne.Timeout(){return "INDETERMINATE",0,"Tempo esgotado"};return "INDETERMINATE",0,"Falha de rede ou conexão"};defer resp.Body.Close();code:=resp.StatusCode
- if code>=200&&code<300||code==206{return "ACTIVE",code,"Resposta HTTP válida"};if code==401||code==403||code==408||code==429||code>=500{return "INDETERMINATE",code,"Resposta temporária, autenticação ou limite de acesso"};if code==404||code==410{return "INACTIVE",code,"Recurso não encontrado"};return "INDETERMINATE",code,resp.Status}
-func asNetError(e error,n *net.Error)bool{for e!=nil{if x,ok:=e.(net.Error);ok{*n=x;return true};u,ok:=e.(interface{Unwrap()error});if !ok{break};e=u.Unwrap()};return false}
-
 type manifestPackage struct{Category string `json:"category"`;Part int `json:"part"`;Entries int `json:"entries"`;Bytes int `json:"bytes"`;File string `json:"file"`}
 type Manifest struct{PlaylistID int64 `json:"playlistId"`;GeneratedAt string `json:"generatedAt"`;MaxBytes int `json:"maxBytes"`;Formats []string `json:"formats"`;Packages []manifestPackage `json:"packages"`}
 type streamRow struct{name,url,group,extinf,tags string}
