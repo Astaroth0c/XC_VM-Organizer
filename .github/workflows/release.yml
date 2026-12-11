@@ -63,9 +63,9 @@ jobs:
       - name: Publicar na página Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.0-preview.1
+          tag_name: v0.1.0-preview.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: XC_VM Organizer 0.1.0 - Primeira versão para teste
+          name: XC_VM Organizer 0.1.0 - Versão de teste ${{ github.run_number }}
           prerelease: true
           make_latest: false
           generate_release_notes: true
