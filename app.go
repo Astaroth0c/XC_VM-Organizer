@@ -85,7 +85,8 @@ func(a *App)GetValidationSummary(playlistID int64)(map[string]int64,error){
  out:=map[string]int64{"active":0,"inactive":0,"indeterminate":0,"unchecked":0}
  rows,err:=a.store.DB.Query("SELECT status,COUNT(*) FROM validation_results vr JOIN streams s ON s.id=vr.stream_id WHERE s.playlist_id=? GROUP BY status",playlistID);if err!=nil{return nil,err};defer rows.Close()
  for rows.Next(){var status string;var n int64;if err=rows.Scan(&status,&n);err!=nil{return nil,err};switch status{case "ACTIVE":out["active"]=n;case "INACTIVE":out["inactive"]=n;default:out["indeterminate"]+=n}}
- var total int64;if err=a.store.DB.QueryRow("SELECT COUNT(*) FROM streams WHERE playlist_id=?",playlistID).Scan(&total);err!=nil{return nil,err};out["unchecked"]=total-out["active"]-out["inactive"]-out["indeterminate"];return out,rows.Err()
+ if err=rows.Err();err!=nil{return nil,err};if err=rows.Close();err!=nil{return nil,err}
+ var total int64;if err=a.store.DB.QueryRow("SELECT COUNT(*) FROM streams WHERE playlist_id=?",playlistID).Scan(&total);err!=nil{return nil,err};out["unchecked"]=total-out["active"]-out["inactive"]-out["indeterminate"];return out,nil
 }
 
 // GetPlaylistDiagnostics inspects a playlist without modifying its records.
