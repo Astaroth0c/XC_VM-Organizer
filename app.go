@@ -165,7 +165,8 @@ func(a *App)ApplyOrganizerRule(playlistID,ruleID int64)(int,error){
  var field,matchType,pattern,replacement string;var enabled int
  if err:=a.store.DB.QueryRow("SELECT field,match_type,pattern,replacement,enabled FROM organizer_rules WHERE id=?",ruleID).Scan(&field,&matchType,&pattern,&replacement,&enabled);err!=nil{return 0,err}
  if enabled!=1{return 0,fmt.Errorf("esta regra está desativada")}
- if field=="category"{field="group_title"}\n return editor.ApplyTransform(a.ctx,a.store.DB,playlistID,field,matchType,pattern,replacement)
+ if field=="category"{field="group_title"}
+ return editor.ApplyTransform(a.ctx,a.store.DB,playlistID,field,matchType,pattern,replacement)
 }
 func(a *App)GetMonitoringSummary(playlistID int64)(map[string]int64,error){if a.store==nil{return nil,fmt.Errorf("banco não inicializado")};return evolution.MonitoringSummary(a.store.DB,playlistID)}
 
