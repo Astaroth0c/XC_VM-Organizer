@@ -142,20 +142,25 @@ func DeleteRemoteSource(db *sql.DB,id int64) error { _,err:=db.Exec("DELETE FROM
 
 func FindDuplicates(db *sql.DB, playlistID int64) ([]DuplicateGroup,error) {
 	groups:=[]DuplicateGroup{}
-	type spec struct{kind,expr string}
-	for _,s:=range []spec{{"URL","lower(trim(url))"},{"TVG ID","lower(trim(tvg_id))"},{"NOME","lower(trim(name))"}} {
-		q:=`SELECT `+s.expr+`,COUNT(*) FROM streams WHERE trim(`+strings.ToLower(map[string]string{"URL":"url","TVG ID":"tvg_id","NOME":"name"}[s.kind])+`)<>''`
+	type spec struct{kind,expr,col string}
+	for _,s:=range []spec{{"URL","lower(trim(url))","url"},{"TVG ID","lower(trim(tvg_id))","tvg_id"},{"NOME","lower(trim(name))","name"}} {
+		q:=`SELECT `+s.expr+`,COUNT(*) FROM streams WHERE trim(`+s.col+`)<>''
 		args:=[]any{}
 		if playlistID>0{q+=" AND playlist_id=?";args=append(args,playlistID)}
 		q+=" GROUP BY "+s.expr+" HAVING COUNT(*)>1 ORDER BY COUNT(*) DESC LIMIT 200"
 		rows,err:=db.Query(q,args...);if err!=nil{return nil,err}
-		for rows.Next(){var key string;var n int;if err=rows.Scan(&key,&n);err!=nil{rows.Close();return nil,err};g:=DuplicateGroup{Kind:s.kind,Key:key,Count:n,Samples:[]DuplicateItem{}}
-			col:="url";if s.kind=="TVG ID"{col="tvg_id"}else if s.kind=="NOME"{col="name"}
-			itemQ:=`SELECT s.id,s.playlist_id,p.name,s.name,s.url,s.tvg_id,s.group_title FROM streams s JOIN playlists p ON p.id=s.playlist_id WHERE lower(trim(s.`+col+`))=?`
-			itemArgs:=[]any{key};if playlistID>0{itemQ+=" AND s.playlist_id=?";itemArgs=append(itemArgs,playlistID)};itemQ+=" ORDER BY s.id LIMIT 10"
-			ir,e:=db.Query(itemQ,itemArgs...);if e!=nil{rows.Close();return nil,e};for ir.Next(){var x DuplicateItem;if e=ir.Scan(&x.StreamID,&x.PlaylistID,&x.PlaylistName,&x.Name,&x.URL,&x.TVGID,&x.Category);e!=nil{ir.Close();rows.Close();return nil,e};g.Samples=append(g.Samples,x)};ir.Close();groups=append(groups,g)
+		type keyCount struct{key string;count int};keys:=[]keyCount{}
+		for rows.Next(){var x keyCount;if err=rows.Scan(&x.key,&x.count);err!=nil{rows.Close();return nil,err};keys=append(keys,x)}
+		if err=rows.Err();err!=nil{rows.Close();return nil,err};if err=rows.Close();err!=nil{return nil,err}
+		for _,kc:=range keys{
+			g:=DuplicateGroup{Kind:s.kind,Key:kc.key,Count:kc.count,Samples:[]DuplicateItem{}}
+			itemQ:=`SELECT s.id,s.playlist_id,p.name,s.name,s.url,s.tvg_id,s.group_title FROM streams s JOIN playlists p ON p.id=s.playlist_id WHERE lower(trim(s.`+s.col+`))=?`
+			itemArgs:=[]any{kc.key};if playlistID>0{itemQ+=" AND s.playlist_id=?";itemArgs=append(itemArgs,playlistID)};itemQ+=" ORDER BY s.id LIMIT 10"
+			ir,e:=db.Query(itemQ,itemArgs...);if e!=nil{return nil,e}
+			for ir.Next(){var x DuplicateItem;if e=ir.Scan(&x.StreamID,&x.PlaylistID,&x.PlaylistName,&x.Name,&x.URL,&x.TVGID,&x.Category);e!=nil{ir.Close();return nil,e};g.Samples=append(g.Samples,x)}
+			if e=ir.Err();e!=nil{ir.Close();return nil,e};if e=ir.Close();e!=nil{return nil,e}
+			groups=append(groups,g)
 		}
-		if err=rows.Err();err!=nil{rows.Close();return nil,err};rows.Close()
 	}
 	return groups,nil
 }
