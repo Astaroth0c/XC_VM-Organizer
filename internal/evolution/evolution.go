@@ -114,7 +114,9 @@ func ListRemoteSources(db *sql.DB) ([]RemoteSource,error) {
 	for rows.Next(){var x RemoteSource;if err=rows.Scan(&x.ID,&x.Name,&x.URL,&x.CreatedAt,&x.LastCheckedAt,&x.LastStatus,&x.LastError,&x.CurrentPlaylistID,&x.RevisionCount);err!=nil{return nil,err};out=append(out,x)}
 	return out,rows.Err()
 }
-func maskURL(raw string) string { u,err:=url.Parse(raw);if err!=nil{return "(URL cadastrada)"};if u.RawQuery!=""{u.RawQuery="credenciais ocultas"};return u.String() }\nfunc RemoteSourceURL(db *sql.DB,id int64)(string,error){var raw string;err:=db.QueryRow("SELECT url FROM remote_sources WHERE id=?",id).Scan(&raw);return raw,err}\nfunc MarkSource(db *sql.DB,id int64,status,detail string) error {
+func maskURL(raw string) string { u,err:=url.Parse(raw);if err!=nil{return "(URL cadastrada)"};if u.RawQuery!=""{u.RawQuery="credenciais ocultas"};return u.String() }
+func RemoteSourceURL(db *sql.DB,id int64)(string,error){var raw string;err:=db.QueryRow("SELECT url FROM remote_sources WHERE id=?",id).Scan(&raw);return raw,err}
+func MarkSource(db *sql.DB,id int64,status,detail string) error {
 	_,err:=db.Exec("UPDATE remote_sources SET last_checked_at=CURRENT_TIMESTAMP,last_status=?,last_error=? WHERE id=?",status,detail,id);return err
 }
 func LinkRevision(db *sql.DB,sourceID,playlistID int64) error {
