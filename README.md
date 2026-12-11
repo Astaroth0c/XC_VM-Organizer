@@ -2,9 +2,9 @@
 
 ## DOWNLOAD PARA WINDOWS
 
-**[CLIQUE AQUI PARA BAIXAR O PROGRAMA](https://github.com/Astaroth0c/XC_VM-Organizer/releases/latest)**
+**[CLIQUE AQUI PARA BAIXAR O INSTALADOR DO WINDOWS](https://github.com/Astaroth0c/XC_VM-Organizer/releases/latest/download/XC_VM-Organizer-Setup.exe)**
 
-Na página que abrir, procure o arquivo `XC_VM-Organizer-Windows-x64.zip`, baixe, extraia e abra `XC_VM-Organizer.exe`. Não é necessário instalar Go, Node.js ou usar PowerShell.
+Baixe e execute o instalador. Ele cria o atalho no Menu Iniciar e oferece atalho na Área de Trabalho. Também há uma versão portátil ZIP na mesma página. Não é necessário usar PowerShell, Go ou Node.js.
 
 ---
 
@@ -42,8 +42,9 @@ Aplicativo desktop para importar, explorar, validar, empacotar e exportar playli
 - [x] Motor de regras por trecho, igualdade ou expressão regular, com prévia e aplicação reversível
 - [x] Histórico de validação e resumo de canais que mudaram de estado
 - [x] Backup SQLite consistente e restauração com preservação do banco anterior
+- [x] Catálogo Inteligente: normalização de nomes com acentos/pontuação, grupos de possíveis repetições, metadados ausentes e escolha persistente de canal principal sem exclusão automática
 
-> Os módulos de evolução acima estão na branch `feat/full-product-evolution`; ainda precisam da rodada integrada de build e validação no Windows antes de serem considerados estáveis.
+> Os módulos de evolução estão em integração na branch `feat/panelx-control-theme`. A compilação e os testes automatizados precisam concluir nesta revisão; validação prática da interface e dos fluxos reais continua sendo parte do aceite.
 
 ## Dados locais
 No Windows, o banco fica em `%APPDATA%\\XC_VM Organizer\\organizer.db`. As playlists originais não são alteradas.
