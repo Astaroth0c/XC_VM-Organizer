@@ -58,7 +58,7 @@ func BulkSetCategory(ctx context.Context, db *sql.DB, playlistID int64, streamID
 		if old==category{continue}
 		newEXTINF:=rewriteCategoryEXTINF(oldEXTINF,category)
 		if _,err=stmt.ExecContext(ctx,batchID,id,old,category);err!=nil{return changed,err}
-		if _,err=tx.ExecContext(ctx,`INSERT INTO stream_edit_history(batch_id,stream_id,field,old_value,new_value) VALUES(?,?,"raw_extinf",?,?)`,batchID,id,oldEXTINF,newEXTINF);err!=nil{return changed,err}
+		if _,err=tx.ExecContext(ctx,`INSERT INTO stream_edit_history(batch_id,stream_id,field,old_value,new_value) VALUES(?,?,'raw_extinf',?,?)`,batchID,id,oldEXTINF,newEXTINF);err!=nil{return changed,err}
 		res,e:=update.ExecContext(ctx,category,newEXTINF,id,playlistID);if e!=nil{return changed,e}
 		n,e:=res.RowsAffected();if e!=nil{return changed,e};changed+=int(n)
 	}
