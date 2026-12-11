@@ -115,7 +115,7 @@ func ApplyTransform(ctx context.Context, db *sql.DB, playlistID int64, field, ma
 		if matchType=="regex"{next=re.ReplaceAllString(old,replacement)}
 		if next==old{continue}
 		newRaw:=x.raw
-		if field=="group_title"{newRaw=rewriteCategoryEXTINF(x.raw,next)}else{newRaw=rewriteEXTINF(x.raw,StreamPatch{Name:next,Category:x.category})}
+		if field=="group_title"{newRaw=rewriteCategoryEXTINF(x.raw,next)}else{newRaw=rewriteNameEXTINF(x.raw,next)}
 		column:="name";if field=="group_title"{column="group_title"}
 		if _,err=tx.ExecContext(ctx,"INSERT INTO stream_edit_history(batch_id,stream_id,field,old_value,new_value) VALUES(?,?,?,?,?)",batchID,x.id,column,old,next);err!=nil{return changed,err}
 		if newRaw!=x.raw{if _,err=tx.ExecContext(ctx,"INSERT INTO stream_edit_history(batch_id,stream_id,field,old_value,new_value) VALUES(?,?,'raw_extinf',?,?)",batchID,x.id,x.raw,newRaw);err!=nil{return changed,err}}
