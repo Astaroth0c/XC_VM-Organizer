@@ -15,16 +15,18 @@ import (
  "sync"
  "xcvm-organizer/internal/database"
  playlistcompare "xcvm-organizer/internal/compare"
+ "xcvm-organizer/internal/catalog"
  "xcvm-organizer/internal/diagnostics"
  "xcvm-organizer/internal/editor"
  "xcvm-organizer/internal/evolution"
+ "xcvm-organizer/internal/epg"
  "xcvm-organizer/internal/importer"
  "xcvm-organizer/internal/workflow"
  "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 type App struct { ctx context.Context; store *database.Store; dbPath string; importMu sync.Mutex; importing bool; validationMu sync.Mutex; validationCancel context.CancelFunc; validating bool }
 func NewApp()*App{return &App{}}
-func(a *App)startup(ctx context.Context){a.ctx=ctx;s,p,e:=database.Open();if e!=nil{runtime.LogError(ctx,"SQLite: "+e.Error());return};a.store=s;a.dbPath=p;if e=evolution.Init(s.DB);e!=nil{runtime.LogError(ctx,"Evolução SQLite: "+e.Error());return};runtime.LogInfo(ctx,"Banco local: "+p);go a.autoRefreshLoop()}
+func(a *App)startup(ctx context.Context){a.ctx=ctx;s,p,e:=database.Open();if e!=nil{runtime.LogError(ctx,"SQLite: "+e.Error());return};a.store=s;a.dbPath=p;if e=evolution.Init(s.DB);e!=nil{runtime.LogError(ctx,"Evolução SQLite: "+e.Error());return};if e=catalog.Init(s.DB);e!=nil{runtime.LogError(ctx,"Catálogo SQLite: "+e.Error());return};runtime.LogInfo(ctx,"Banco local: "+p);go a.autoRefreshLoop()}
 func(a *App)SelectPlaylist()(string,error){return runtime.OpenFileDialog(a.ctx,runtime.OpenDialogOptions{Title:"Selecionar playlist M3U",Filters:[]runtime.FileFilter{{DisplayName:"Playlists M3U",Pattern:"*.m3u;*.m3u8;*.txt"}}})}
 func(a *App)GetDashboard()(database.Dashboard,error){if a.store==nil{return database.Dashboard{},fmt.Errorf("banco de dados não inicializado")};return a.store.Dashboard(a.dbPath)}
 func(a *App)StartImport(path string)(int64,error){
@@ -80,6 +82,7 @@ func(a *App)ExportPackages(playlistID int64)(PackageExportResult,error){
  dest,err:=runtime.SaveFileDialog(a.ctx,runtime.SaveDialogOptions{Title:"Salvar pacotes M3U/M3U Plus",DefaultFilename:"xcvm-pacotes.zip",Filters:[]runtime.FileFilter{{DisplayName:"Arquivo ZIP",Pattern:"*.zip"}}})
  if err!=nil||dest==""{return PackageExportResult{},err}
  count,err:=workflow.ExportPackages(context.Background(),a.store.DB,playlistID,dest,10*1024*1024);if err!=nil{return PackageExportResult{},err}
+ if _,trackErr:=a.store.DB.Exec("INSERT INTO package_exports(playlist_id,package_count,format,manifest) VALUES(?,?,?,?)",playlistID,count,"M3U + M3U Plus",filepath.Base(dest));trackErr!=nil{runtime.LogWarning(a.ctx,"Pacote exportado, mas não foi possível registrar o histórico: "+trackErr.Error())}
  return PackageExportResult{Path:dest,Parts:count},nil
 }
 func(a *App)GetValidationSummary(playlistID int64)(map[string]int64,error){
@@ -218,6 +221,62 @@ func(a *App)RestoreDatabaseBackup()error{
  return nil
 }
 
+
+type EPGSummary struct {
+ Channels int64 `json:"channels"`
+ Programmes int64 `json:"programmes"`
+ Matched int64 `json:"matched"`
+ Unmatched int64 `json:"unmatched"`
+}
+func(a *App)ImportXMLTV()(EPGSummary,error){
+ if a.store==nil{return EPGSummary{},fmt.Errorf("banco não inicializado")}
+ path,err:=runtime.OpenFileDialog(a.ctx,runtime.OpenDialogOptions{Title:"Importar guia XMLTV",Filters:[]runtime.FileFilter{{DisplayName:"Guia XMLTV",Pattern:"*.xml;*.xmltv"}}})
+ if err!=nil||path==""{return EPGSummary{},err}
+ info,err:=os.Stat(path);if err!=nil{return EPGSummary{},err};if info.Size()>512*1024*1024{return EPGSummary{},fmt.Errorf("arquivo XMLTV excede o limite de 512 MiB")}
+ file,err:=os.Open(path);if err!=nil{return EPGSummary{},err};defer file.Close()
+ tx,err:=a.store.DB.Begin();if err!=nil{return EPGSummary{},err};defer tx.Rollback()
+ for _,q:=range []string{
+  "CREATE TEMP TABLE IF NOT EXISTS stage_epg_channels(id TEXT PRIMARY KEY,name TEXT NOT NULL,icon TEXT NOT NULL)",
+  "CREATE TEMP TABLE IF NOT EXISTS stage_epg_programmes(channel_id TEXT NOT NULL,start_time TEXT NOT NULL,stop_time TEXT NOT NULL,title TEXT NOT NULL,description TEXT NOT NULL)",
+  "DELETE FROM stage_epg_channels","DELETE FROM stage_epg_programmes",
+ }{if _,err=tx.Exec(q);err!=nil{return EPGSummary{},err}}
+ chStmt,err:=tx.Prepare("INSERT OR REPLACE INTO stage_epg_channels(id,name,icon) VALUES(?,?,?)");if err!=nil{return EPGSummary{},err};defer chStmt.Close()
+ prStmt,err:=tx.Prepare("INSERT INTO stage_epg_programmes(channel_id,start_time,stop_time,title,description) VALUES(?,?,?,?,?)");if err!=nil{return EPGSummary{},err};defer prStmt.Close()
+ channels,programmes,err:=epg.Parse(file,func(c epg.Channel)error{_,e:=chStmt.Exec(c.ID,c.Name,c.Icon);return e},func(p epg.Programme)error{_,e:=prStmt.Exec(p.ChannelID,p.Start,p.Stop,p.Title,p.Description);return e})
+ if err!=nil{return EPGSummary{},err}
+ for _,q:=range []string{"DELETE FROM epg_programmes","DELETE FROM epg_channels","INSERT INTO epg_channels(id,name,icon) SELECT id,name,icon FROM stage_epg_channels","INSERT INTO epg_programmes(channel_id,start_time,stop_time,title,description) SELECT channel_id,start_time,stop_time,title,description FROM stage_epg_programmes"}{if _,err=tx.Exec(q);err!=nil{return EPGSummary{},err}}
+ if err=tx.Commit();err!=nil{return EPGSummary{},err}
+ return EPGSummary{Channels:channels,Programmes:programmes},nil
+}
+
+type EPGChannelRow struct {
+ ID string `json:"id"`
+ Name string `json:"name"`
+ Icon string `json:"icon"`
+ Programmes int64 `json:"programmes"`
+ Matched bool `json:"matched"`
+}
+func(a *App)GetEPGChannels(playlistID int64)([]EPGChannelRow,error){
+ if a.store==nil{return nil,fmt.Errorf("banco não inicializado")}
+ rows,err:=a.store.DB.Query(`SELECT c.id,c.name,c.icon,COUNT(DISTINCT p.id),COUNT(DISTINCT s.id)>0 FROM epg_channels c LEFT JOIN epg_programmes p ON p.channel_id=c.id LEFT JOIN streams s ON s.tvg_id=c.id AND s.playlist_id=? GROUP BY c.id,c.name,c.icon ORDER BY c.name COLLATE NOCASE,c.id LIMIT 200`,playlistID)
+ if err!=nil{return nil,err};defer rows.Close()
+ out:=[]EPGChannelRow{}
+ for rows.Next(){var x EPGChannelRow;if err=rows.Scan(&x.ID,&x.Name,&x.Icon,&x.Programmes,&x.Matched);err!=nil{return nil,err};out=append(out,x)}
+ return out,rows.Err()
+}
+
+func(a *App)GetEPGSummary(playlistID int64)(EPGSummary,error){
+ if a.store==nil{return EPGSummary{},fmt.Errorf("banco não inicializado")}
+ var out EPGSummary
+ if err:=a.store.DB.QueryRow("SELECT COUNT(*) FROM epg_channels").Scan(&out.Channels);err!=nil{return out,err}
+ if err:=a.store.DB.QueryRow("SELECT COUNT(*) FROM epg_programmes").Scan(&out.Programmes);err!=nil{return out,err}
+ if playlistID>0{
+  if err:=a.store.DB.QueryRow("SELECT COUNT(DISTINCT s.id) FROM streams s JOIN epg_channels c ON c.id=s.tvg_id WHERE s.playlist_id=? AND s.tvg_id<>''",playlistID).Scan(&out.Matched);err!=nil{return out,err}
+  if err:=a.store.DB.QueryRow("SELECT COUNT(*) FROM streams s WHERE s.playlist_id=? AND s.tvg_id<>'' AND NOT EXISTS(SELECT 1 FROM epg_channels c WHERE c.id=s.tvg_id)",playlistID).Scan(&out.Unmatched);err!=nil{return out,err}
+ }
+ return out,nil
+}
+
 func(a *App)GetSourceRevisions(sourceID int64)([]evolution.SourceRevision,error){if a.store==nil{return nil,fmt.Errorf("banco não inicializado")};return evolution.SourceRevisions(a.store.DB,sourceID)}
 func(a *App)SetDuplicateCanonical(kind,key string,streamID int64)error{if a.store==nil{return fmt.Errorf("banco não inicializado")};return evolution.SetDuplicateCanonical(a.store.DB,kind,key,streamID)}
 func(a *App)GetDuplicateCanonical(kind,key string)(int64,error){if a.store==nil{return 0,fmt.Errorf("banco não inicializado")};return evolution.GetDuplicateCanonical(a.store.DB,kind,key)}
@@ -245,4 +304,31 @@ func(a *App)automaticBackup()error{
  sort.Slice(files,func(i,j int)bool{return files[i].modified.After(files[j].modified)})
  for i:=10;i<len(files);i++{_ = os.Remove(filepath.Join(dir,files[i].name))}
  return nil
+}
+
+
+// Intelligent channel catalog. Analysis is read-only; only explicit canonical choices are persisted.
+func(a *App)GetCatalogInsights(playlistID int64)(catalog.Report,error){
+ if a.store==nil{return catalog.Report{},fmt.Errorf("banco não inicializado")}
+ return catalog.Analyze(a.store.DB,playlistID,100)
+}
+func(a *App)SaveCatalogCanonicalChoice(playlistID int64,key string,streamID int64)error{
+ if a.store==nil{return fmt.Errorf("banco não inicializado")}
+ return catalog.SaveDecision(a.store.DB,playlistID,key,streamID)
+}
+func(a *App)DeleteCatalogCanonicalChoice(playlistID int64,key string)error{
+ if a.store==nil{return fmt.Errorf("banco não inicializado")}
+ return catalog.DeleteDecision(a.store.DB,playlistID,key)
+}
+
+
+
+func(a *App)GetGlobalCatalogInsights(limit int)(catalog.GlobalReport,error){
+ if a.store==nil{return catalog.GlobalReport{},fmt.Errorf("banco não inicializado")}
+ return catalog.AnalyzeGlobal(a.store.DB,limit)
+}
+
+func(a *App)GetEPGSchedule(playlistID int64)([]epg.ScheduleEntry,error){
+ if a.store==nil{return nil,fmt.Errorf("banco não inicializado")}
+ return epg.Upcoming(a.store.DB,playlistID,time.Now(),100)
 }

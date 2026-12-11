@@ -1,0 +1,105 @@
+name: Publicar Release Windows
+
+on:
+  push:
+    branches:
+      - feat/panelx-control-theme
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: xcvm-organizer-release
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Compilar, empacotar e publicar versão Windows
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Preparar Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar Wails
+        shell: pwsh
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.0
+
+      - name: Compilar aplicativo
+        shell: pwsh
+        run: wails build -platform windows/amd64 -clean
+
+      - name: Preparar pacote portátil
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-package | Out-Null
+          Copy-Item build/bin/xcvm-organizer.exe release-package/XC_VM-Organizer.exe
+          @'
+          XC_VM Organizer - Windows 64 bits
+
+          VERSÃO PORTÁTIL
+          1. Extraia este ZIP para uma pasta de sua preferência.
+          2. Abra XC_VM-Organizer.exe.
+
+          INSTALADOR
+          Para criar atalhos no Menu Iniciar e na Área de Trabalho, baixe
+          XC_VM-Organizer-Setup.exe na mesma página de Releases.
+
+          DADOS
+          O banco e as configurações ficam na pasta de dados do usuário.
+          Desinstalar o programa não remove essa pasta nem suas playlists.
+          '@ | Set-Content -Encoding UTF8 release-package/LEIA-ME.txt
+          Compress-Archive -Path release-package/XC_VM-Organizer.exe,release-package/LEIA-ME.txt -DestinationPath XC_VM-Organizer-Windows-x64.zip -Force
+
+      - name: Instalar Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Gerar instalador com atalhos
+        shell: pwsh
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=0.1.${{ github.run_number }} build/windows/installer.iss'
+
+      - name: Conferir e posicionar instalador para upload
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path . -Filter XC_VM-Organizer-Setup.exe -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $installer) { throw 'O Inno Setup terminou, mas o instalador não foi localizado.' }
+          Copy-Item $installer.FullName ./XC_VM-Organizer-Setup.exe -Force
+          $size = (Get-Item ./XC_VM-Organizer-Setup.exe).Length
+          if ($size -lt 1000000) { throw "Instalador inesperadamente pequeno: $size bytes" }
+          Get-Item ./XC_VM-Organizer-Setup.exe | Select-Object Name,Length | Format-Table -AutoSize
+
+      - name: Publicar versão e downloads
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: XC_VM Organizer 0.1.${{ github.run_number }} - Windows
+          prerelease: false
+          make_latest: true
+          generate_release_notes: true
+          body: |
+            ## XC_VM Organizer para Windows 64 bits
+
+            **INSTALADOR RECOMENDADO:** baixe `XC_VM-Organizer-Setup.exe`, execute e siga as instruções. Ele cria entrada no Menu Iniciar e oferece atalho na Área de Trabalho. Também permite abrir o programa ao concluir.
+
+            **VERSÃO PORTÁTIL:** baixe `XC_VM-Organizer-Windows-x64.zip`, extraia e execute `XC_VM-Organizer.exe`.
+
+            O banco de dados e as configurações ficam na pasta de dados do usuário e não são removidos pela desinstalação.
+
+            Esta versão inclui organização, comparação, diagnóstico, validação, fontes remotas, regras, backups, PanelX, EPG/XMLTV e Catálogo Inteligente de Canais. Faça backup antes de atualizações importantes.
+          files: |
+            XC_VM-Organizer-Setup.exe
+            XC_VM-Organizer-Windows-x64.zip
