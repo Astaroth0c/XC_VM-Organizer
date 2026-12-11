@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
+	"fmt"\n\t"regexp"
 	"strings"
 )
 
@@ -87,4 +87,39 @@ func createBatch(ctx context.Context, tx *sql.Tx, playlistID int64, operation st
 	res,err:=tx.ExecContext(ctx,`INSERT INTO stream_edit_batches(playlist_id,operation) VALUES(?,?)`,playlistID,operation)
 	if err!=nil{return 0,err}
 	return res.LastInsertId()
+}
+
+
+// ApplyTransform applies a name/category rule atomically and records one reversible batch.
+func ApplyTransform(ctx context.Context, db *sql.DB, playlistID int64, field, matchType, pattern, replacement string) (int,error) {
+	if field!="name" && field!="group_title" { return 0,fmt.Errorf("campo inválido") }
+	if matchType!="contains" && matchType!="equals" && matchType!="regex" { return 0,fmt.Errorf("correspondência inválida") }
+	var re *regexp.Regexp
+	var err error
+	if matchType=="regex" { re,err=regexp.Compile(pattern);if err!=nil{return 0,err} }
+	tx,err:=db.BeginTx(ctx,nil);if err!=nil{return 0,err};defer tx.Rollback()
+	batchID,err:=createBatch(ctx,tx,playlistID,"Regra automática");if err!=nil{return 0,err}
+	rows,err:=tx.QueryContext(ctx,"SELECT id,name,group_title,raw_extinf FROM streams WHERE playlist_id=? ORDER BY position",playlistID);if err!=nil{return 0,err}
+	type item struct{id int64;name,category,raw string};items:=[]item{}
+	for rows.Next(){var x item;if err=rows.Scan(&x.id,&x.name,&x.category,&x.raw);err!=nil{rows.Close();return 0,err};items=append(items,x)}
+	if err=rows.Err();err!=nil{rows.Close();return 0,err};rows.Close()
+	changed:=0
+	for _,x:=range items{
+		old:=x.name;if field=="group_title"{old=x.category}
+		matched:=false
+		switch matchType{case "contains":matched=strings.Contains(strings.ToLower(old),strings.ToLower(pattern));case "equals":matched=strings.EqualFold(strings.TrimSpace(old),strings.TrimSpace(pattern));case "regex":matched=re.MatchString(old)}
+		if !matched{continue}
+		next:=replacement
+		if matchType=="contains"{next=strings.ReplaceAll(old,pattern,replacement)}
+		if matchType=="regex"{next=re.ReplaceAllString(old,replacement)}
+		if next==old{continue}
+		newRaw:=x.raw
+		if field=="group_title"{newRaw=rewriteCategoryEXTINF(x.raw,next)}else{newRaw=rewriteEXTINF(x.raw,StreamPatch{Name:next,Category:x.category})}
+		column:="name";if field=="group_title"{column="group_title"}
+		if _,err=tx.ExecContext(ctx,"INSERT INTO stream_edit_history(batch_id,stream_id,field,old_value,new_value) VALUES(?,?,?,?,?)",batchID,x.id,column,old,next);err!=nil{return changed,err}
+		if newRaw!=x.raw{if _,err=tx.ExecContext(ctx,"INSERT INTO stream_edit_history(batch_id,stream_id,field,old_value,new_value) VALUES(?,?,'raw_extinf',?,?)",batchID,x.id,x.raw,newRaw);err!=nil{return changed,err}}
+		if _,err=tx.ExecContext(ctx,"UPDATE streams SET "+column+"=?,raw_extinf=? WHERE id=? AND playlist_id=?",next,newRaw,x.id,playlistID);err!=nil{return changed,err}
+		changed++
+	}
+	if err=tx.Commit();err!=nil{return 0,err};return changed,nil
 }
