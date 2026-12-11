@@ -15,6 +15,7 @@ import (
  "sync"
  "xcvm-organizer/internal/database"
  playlistcompare "xcvm-organizer/internal/compare"
+ "xcvm-organizer/internal/catalog"
  "xcvm-organizer/internal/diagnostics"
  "xcvm-organizer/internal/editor"
  "xcvm-organizer/internal/evolution"
@@ -25,7 +26,7 @@ import (
 )
 type App struct { ctx context.Context; store *database.Store; dbPath string; importMu sync.Mutex; importing bool; validationMu sync.Mutex; validationCancel context.CancelFunc; validating bool }
 func NewApp()*App{return &App{}}
-func(a *App)startup(ctx context.Context){a.ctx=ctx;s,p,e:=database.Open();if e!=nil{runtime.LogError(ctx,"SQLite: "+e.Error());return};a.store=s;a.dbPath=p;if e=evolution.Init(s.DB);e!=nil{runtime.LogError(ctx,"Evolução SQLite: "+e.Error());return};runtime.LogInfo(ctx,"Banco local: "+p);go a.autoRefreshLoop()}
+func(a *App)startup(ctx context.Context){a.ctx=ctx;s,p,e:=database.Open();if e!=nil{runtime.LogError(ctx,"SQLite: "+e.Error());return};a.store=s;a.dbPath=p;if e=evolution.Init(s.DB);e!=nil{runtime.LogError(ctx,"Evolução SQLite: "+e.Error());return};if e=catalog.Init(s.DB);e!=nil{runtime.LogError(ctx,"Catálogo SQLite: "+e.Error());return};runtime.LogInfo(ctx,"Banco local: "+p);go a.autoRefreshLoop()}
 func(a *App)SelectPlaylist()(string,error){return runtime.OpenFileDialog(a.ctx,runtime.OpenDialogOptions{Title:"Selecionar playlist M3U",Filters:[]runtime.FileFilter{{DisplayName:"Playlists M3U",Pattern:"*.m3u;*.m3u8;*.txt"}}})}
 func(a *App)GetDashboard()(database.Dashboard,error){if a.store==nil{return database.Dashboard{},fmt.Errorf("banco de dados não inicializado")};return a.store.Dashboard(a.dbPath)}
 func(a *App)StartImport(path string)(int64,error){
@@ -303,4 +304,19 @@ func(a *App)automaticBackup()error{
  sort.Slice(files,func(i,j int)bool{return files[i].modified.After(files[j].modified)})
  for i:=10;i<len(files);i++{_ = os.Remove(filepath.Join(dir,files[i].name))}
  return nil
+}
+
+
+// Intelligent channel catalog. Analysis is read-only; only explicit canonical choices are persisted.
+func(a *App)GetCatalogInsights(playlistID int64)(catalog.Report,error){
+ if a.store==nil{return catalog.Report{},fmt.Errorf("banco não inicializado")}
+ return catalog.Analyze(a.store.DB,playlistID,100)
+}
+func(a *App)SaveCatalogCanonicalChoice(playlistID int64,key string,streamID int64)error{
+ if a.store==nil{return fmt.Errorf("banco não inicializado")}
+ return catalog.SaveDecision(a.store.DB,playlistID,key,streamID)
+}
+func(a *App)DeleteCatalogCanonicalChoice(playlistID int64,key string)error{
+ if a.store==nil{return fmt.Errorf("banco não inicializado")}
+ return catalog.DeleteDecision(a.store.DB,playlistID,key)
 }
