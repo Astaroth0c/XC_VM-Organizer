@@ -17,7 +17,7 @@ type StreamPatch struct {
 }
 
 var editableFields = map[string]bool{
-	"name": true, "group_title": true, "tvg_id": true, "tvg_name": true, "tvg_logo": true,
+	"name": true, "group_title": true, "tvg_id": true, "tvg_name": true, "tvg_logo": true, "raw_extinf": true,
 }
 
 func UpdateStream(ctx context.Context, db *sql.DB, playlistID, streamID int64, patch StreamPatch) error {
@@ -25,19 +25,21 @@ func UpdateStream(ctx context.Context, db *sql.DB, playlistID, streamID int64, p
 	if err != nil { return err }
 	defer tx.Rollback()
 	var old StreamPatch
-	if err = tx.QueryRowContext(ctx, `SELECT name,group_title,tvg_id,tvg_name,tvg_logo FROM streams WHERE id=? AND playlist_id=?`, streamID, playlistID).
-		Scan(&old.Name,&old.Category,&old.TVGID,&old.TVGName,&old.TVGLogo); err != nil { return err }
+	var oldEXTINF string
+	if err = tx.QueryRowContext(ctx, `SELECT name,group_title,tvg_id,tvg_name,tvg_logo,raw_extinf FROM streams WHERE id=? AND playlist_id=?`, streamID, playlistID).
+		Scan(&old.Name,&old.Category,&old.TVGID,&old.TVGName,&old.TVGLogo,&oldEXTINF); err != nil { return err }
+	newEXTINF := rewriteEXTINF(oldEXTINF, patch)
 	batchID, err := createBatch(ctx, tx, playlistID, "Edição individual")
 	if err != nil { return err }
 	values := []struct{ field, before, after string }{
 		{"name",old.Name,patch.Name},{"group_title",old.Category,patch.Category},
-		{"tvg_id",old.TVGID,patch.TVGID},{"tvg_name",old.TVGName,patch.TVGName},{"tvg_logo",old.TVGLogo,patch.TVGLogo},
+		{"tvg_id",old.TVGID,patch.TVGID},{"tvg_name",old.TVGName,patch.TVGName},{"tvg_logo",old.TVGLogo,patch.TVGLogo},{"raw_extinf",oldEXTINF,newEXTINF},
 	}
 	for _, v := range values {
 		if v.before == v.after { continue }
 		if _,err=tx.ExecContext(ctx,`INSERT INTO stream_edit_history(batch_id,stream_id,field,old_value,new_value) VALUES(?,?,?,?,?)`,batchID,streamID,v.field,v.before,v.after);err!=nil{return err}
 	}
-	if _,err=tx.ExecContext(ctx,`UPDATE streams SET name=?,group_title=?,tvg_id=?,tvg_name=?,tvg_logo=? WHERE id=? AND playlist_id=?`,patch.Name,patch.Category,patch.TVGID,patch.TVGName,patch.TVGLogo,streamID,playlistID);err!=nil{return err}
+	if _,err=tx.ExecContext(ctx,`UPDATE streams SET name=?,group_title=?,tvg_id=?,tvg_name=?,tvg_logo=?,raw_extinf=? WHERE id=? AND playlist_id=?`,patch.Name,patch.Category,patch.TVGID,patch.TVGName,patch.TVGLogo,newEXTINF,streamID,playlistID);err!=nil{return err}
 	return tx.Commit()
 }
 
@@ -48,14 +50,16 @@ func BulkSetCategory(ctx context.Context, db *sql.DB, playlistID int64, streamID
 	tx,err:=db.BeginTx(ctx,nil);if err!=nil{return 0,err};defer tx.Rollback()
 	batchID,err:=createBatch(ctx,tx,playlistID,"Alteração em massa de categoria");if err!=nil{return 0,err}
 	stmt,err:=tx.PrepareContext(ctx,`INSERT INTO stream_edit_history(batch_id,stream_id,field,old_value,new_value) VALUES(?,?,'group_title',?,?)`);if err!=nil{return 0,err};defer stmt.Close()
-	update,err:=tx.PrepareContext(ctx,`UPDATE streams SET group_title=? WHERE id=? AND playlist_id=?`);if err!=nil{return 0,err};defer update.Close()
+	update,err:=tx.PrepareContext(ctx,`UPDATE streams SET group_title=?,raw_extinf=? WHERE id=? AND playlist_id=?`);if err!=nil{return 0,err};defer update.Close()
 	changed:=0
 	for _,id:=range streamIDs{
-		var old string
-		if err=tx.QueryRowContext(ctx,`SELECT group_title FROM streams WHERE id=? AND playlist_id=?`,id,playlistID).Scan(&old);err!=nil{return changed,err}
+		var old, oldEXTINF string
+		if err=tx.QueryRowContext(ctx,`SELECT group_title,raw_extinf FROM streams WHERE id=? AND playlist_id=?`,id,playlistID).Scan(&old,&oldEXTINF);err!=nil{return changed,err}
 		if old==category{continue}
+		newEXTINF:=rewriteCategoryEXTINF(oldEXTINF,category)
 		if _,err=stmt.ExecContext(ctx,batchID,id,old,category);err!=nil{return changed,err}
-		res,e:=update.ExecContext(ctx,category,id,playlistID);if e!=nil{return changed,e}
+		if _,err=tx.ExecContext(ctx,`INSERT INTO stream_edit_history(batch_id,stream_id,field,old_value,new_value) VALUES(?,?,"raw_extinf",?,?)`,batchID,id,oldEXTINF,newEXTINF);err!=nil{return changed,err}
+		res,e:=update.ExecContext(ctx,category,newEXTINF,id,playlistID);if e!=nil{return changed,e}
 		n,e:=res.RowsAffected();if e!=nil{return changed,e};changed+=int(n)
 	}
 	if err=tx.Commit();err!=nil{return 0,err}
