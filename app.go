@@ -81,6 +81,7 @@ func(a *App)ExportPackages(playlistID int64)(PackageExportResult,error){
  dest,err:=runtime.SaveFileDialog(a.ctx,runtime.SaveDialogOptions{Title:"Salvar pacotes M3U/M3U Plus",DefaultFilename:"xcvm-pacotes.zip",Filters:[]runtime.FileFilter{{DisplayName:"Arquivo ZIP",Pattern:"*.zip"}}})
  if err!=nil||dest==""{return PackageExportResult{},err}
  count,err:=workflow.ExportPackages(context.Background(),a.store.DB,playlistID,dest,10*1024*1024);if err!=nil{return PackageExportResult{},err}
+ if _,trackErr:=a.store.DB.Exec("INSERT INTO package_exports(playlist_id,package_count,format,manifest) VALUES(?,?,?,?)",playlistID,count,"M3U + M3U Plus",filepath.Base(dest));trackErr!=nil{runtime.LogWarning(a.ctx,"Pacote exportado, mas não foi possível registrar o histórico: "+trackErr.Error())}
  return PackageExportResult{Path:dest,Parts:count},nil
 }
 func(a *App)GetValidationSummary(playlistID int64)(map[string]int64,error){
