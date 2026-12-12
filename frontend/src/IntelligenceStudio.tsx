@@ -8,6 +8,7 @@ const palettes:Record<string,string>={'Identidade inteligente':'identity','Radar
 export default function IntelligenceStudio({page,playlists,selectedPlaylist,onMessage,onSelectPlaylist,onCompare}:Props){
  const [overview,setOverview]=useState<any>(null),[dna,setDna]=useState<any>(null),[recovery,setRecovery]=useState<any[]>([]),[timeline,setTimeline]=useState<any[]>([]),[metrics,setMetrics]=useState<any>(null),[filterActive,setFilterActive]=useState(true),[filterEPG,setFilterEPG]=useState(false),[filterCategory,setFilterCategory]=useState(false),[filterPreview,setFilterPreview]=useState<any>(null),[newListName,setNewListName]=useState('Minha lista inteligente'),[busy,setBusy]=useState(false),[global,setGlobal]=useState<any>(null),[sources,setSources]=useState<any[]>([]),[revisions,setRevisions]=useState<any[]>([]),[report,setReport]=useState<any>(null),[validation,setValidation]=useState<any>({}),[epg,setEpg]=useState<any>({}),[epgRows,setEpgRows]=useState<any[]>([]),[schedule,setSchedule]=useState<any[]>([]),[rules,setRules]=useState<any[]>([]),[ruleId,setRuleId]=useState(0),[preview,setPreview]=useState<any>(null),[base,setBase]=useState(0),[candidate,setCandidate]=useState(0),[profile,setProfile]=useState('XC_VM completo'),[projectFilter,setProjectFilter]=useState('');
  const selected=playlists.find(p=>p.id===selectedPlaylist);
+ useEffect(()=>{setFilterPreview(null)},[selectedPlaylist,filterActive,filterEPG,filterCategory]);
  const load=async()=>{
   if(!selectedPlaylist && page!=='Laboratório de desempenho')return;setBusy(true);
   try{
