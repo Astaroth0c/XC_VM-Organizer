@@ -63,6 +63,11 @@ Este documento transforma as sete frentes aprovadas em entregas testáveis. A or
 - [ ] Android: definir a ponte com o núcleo Go somente após um protótipo técnico; não presumir que Wails v2 suporta APK.
 - [ ] Builds assináveis, versionamento, changelog, testes de instalação/atualização e instruções de recuperação.
 
+## Experiência visual
+- [x] Tema PanelX Control opcional com paleta azul-marinho, ciano, verde e laranja
+- [x] Tema clássico preservado e seleção persistente por usuário
+- [x] EPG: importação XMLTV em streaming, armazenamento transacional, associação exata de tvg-id e relatório de canais vinculados/não vinculados (amostra de até 200 canais).
+
 ## Arquitetura alvo
 
 - Núcleo de domínio Go independente da interface: parser, diagnóstico, organização, validação, comparação e exportação.
@@ -83,3 +88,25 @@ Uma frente só será marcada como concluída quando tiver:
 ## Estado atual
 
 A base já importa playlists em lotes, consulta canais, valida URLs via HTTP com retomada por resultados salvos e gera ZIP com M3U/M3U Plus. O primeiro módulo de diagnóstico foi iniciado. HLS/MPEG-TS, editor com histórico, comparação de revisões, stress tests e instaladores multiplataforma ainda não estão implementados.
+
+
+## Catálogo Inteligente de Canais
+
+- [x] Normalização de nomes ignorando acentos, caixa e pontuação.
+- [x] Agrupamento de nomes semelhantes e amostras limitadas de até cinco candidatos por grupo.
+- [x] Comparação de categorias, TVG IDs e hosts de origem para apoiar revisão humana.
+- [x] Escolha canônica persistente por playlist, sem alterar ou excluir os canais originais.
+- [x] Testes automatizados para normalização, análise, persistência e remoção de decisões.
+- [ ] Catálogo global entre playlists, com detecção de equivalências por TVG ID e revisão cruzada.
+- [ ] Enriquecimento assistido de logos e metadados, sempre com confirmação antes de gravar.
+
+## Entrega Windows
+
+- [x] Build automatizado do executável Windows x64.
+- [x] Pacote portátil ZIP com instruções em português.
+- [x] Script Inno Setup para instalador, entrada no Menu Iniciar e atalho opcional na Área de Trabalho.
+- [x] Preservação dos dados locais durante a desinstalação (dados em diretório do usuário, fora da pasta do programa).
+- [x] Workflow para publicar instalador e ZIP em GitHub Releases após cada push da branch de entrega.
+- [ ] Testar instalação, atualização e desinstalação em uma máquina Windows limpa.
+- [ ] Assinatura digital do instalador e do executável.
+
