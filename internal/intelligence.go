@@ -172,12 +172,13 @@ func (a *App) PreviewSmartFilter(playlistID int64, filter SmartFilter) (SmartFil
 	return out,nil
 }
 
-func (a *App) BuildSmartPlaylist(name string, playlistID int64, filter SmartFilter) (int64,int,error) {
-	if a.store==nil{return 0,0,fmt.Errorf("banco não inicializado")}
-	preview,err:=a.PreviewSmartFilter(playlistID,filter);if err!=nil{return 0,0,err}
-	if preview.Selected==0{return 0,0,fmt.Errorf("nenhum canal corresponde aos filtros")}
-	if preview.Selected>=50000{return 0,0,fmt.Errorf("o resultado atingiu o limite de 50.000 canais; refine os filtros")}
-	return evolution.CreateCollection(a.store.DB,name,preview.IDs)
+func (a *App) BuildSmartPlaylist(name string, playlistID int64, filter SmartFilter) (PlaylistCollectionResult,error) {
+	if a.store==nil{return PlaylistCollectionResult{},fmt.Errorf("banco não inicializado")}
+	preview,err:=a.PreviewSmartFilter(playlistID,filter);if err!=nil{return PlaylistCollectionResult{},err}
+	if preview.Selected==0{return PlaylistCollectionResult{},fmt.Errorf("nenhum canal corresponde aos filtros")}
+	if preview.Selected>=50000{return PlaylistCollectionResult{},fmt.Errorf("o resultado atingiu o limite de 50.000 canais; refine os filtros")}
+	id,count,err:=evolution.CreateCollection(a.store.DB,name,preview.IDs);if err!=nil{return PlaylistCollectionResult{},err}
+	return PlaylistCollectionResult{PlaylistID:id,Count:count},nil
 }
 
 func (a *App) GetLocalValidationAge(playlistID int64) (string,error) {
