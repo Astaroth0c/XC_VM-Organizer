@@ -3,7 +3,7 @@ name: Publicar Release Windows
 on:
   push:
     branches:
-      - feat/panelx-control-theme
+      - feat/intelligence-suite-main
   workflow_dispatch:
 
 permissions:
