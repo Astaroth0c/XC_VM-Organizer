@@ -33,6 +33,12 @@ jobs:
         with:
           node-version: 22
 
+      - name: Executar testes automatizados antes da publicação
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path frontend/dist | Out-Null
+          go test ./...
+
       - name: Instalar Wails
         shell: pwsh
         run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.0
