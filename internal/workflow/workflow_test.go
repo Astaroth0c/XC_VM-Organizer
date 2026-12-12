@@ -61,7 +61,7 @@ func TestExportPackagesRemovesPartialFileOnOversizedEntry(t *testing.T) {
 
 func TestActiveExportProfileExcludesUnverifiedAndInactive(t *testing.T) {
  db:=testDB(t);defer db.Close()
- _,err:=db.Exec(`INSERT INTO streams(id,playlist_id,position,name,url,group_title,raw_extinf) VALUES
+ _,err:=db.Exec(`INSERT INTO streams(id,playlist_id,position,name,url,group_title,raw_extinf,extra_tags) VALUES
  (1,1,1,'Ativo','https://example.test/active','TV','#EXTINF:-1,Ativo',''),
  (2,1,2,'Inativo','https://example.test/inactive','TV','#EXTINF:-1,Inativo',''),
  (3,1,3,'Pendente','https://example.test/pending','TV','#EXTINF:-1,Pendente','');
@@ -77,7 +77,7 @@ func TestActiveExportProfileExcludesUnverifiedAndInactive(t *testing.T) {
 
 func TestLightExportProfileContainsOnlyM3U(t *testing.T) {
  db:=testDB(t);defer db.Close()
- _,err:=db.Exec("INSERT INTO streams(playlist_id,position,name,url,group_title,raw_extinf) VALUES(1,1,'Canal','https://example.test/live','TV','#EXTINF:-1,Canal','')")
+ _,err:=db.Exec("INSERT INTO streams(playlist_id,position,name,url,group_title,raw_extinf,extra_tags) VALUES(1,1,'Canal','https://example.test/live','TV','#EXTINF:-1,Canal','')")
  if err!=nil{t.Fatal(err)}
  dest:=filepath.Join(t.TempDir(),"light.zip")
  if _,err=ExportPackagesProfile(t.Context(),db,1,dest,1024,"light");err!=nil{t.Fatal(err)}
