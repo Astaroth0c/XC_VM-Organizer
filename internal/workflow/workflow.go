@@ -56,16 +56,23 @@ func Validate(ctx context.Context, db *sql.DB, playlistID int64, progress func(V
 type manifestPackage struct{Category string `json:"category"`;Part int `json:"part"`;Entries int `json:"entries"`;Bytes int `json:"bytes"`;File string `json:"file"`}
 type Manifest struct{PlaylistID int64 `json:"playlistId"`;GeneratedAt string `json:"generatedAt"`;MaxBytes int `json:"maxBytes"`;Formats []string `json:"formats"`;Packages []manifestPackage `json:"packages"`}
 type streamRow struct{name,url,group,extinf,tags string}
-func ExportPackages(ctx context.Context, db *sql.DB, playlistID int64, dest string, maxBytes int64) (int,error) {
+func ExportPackages(ctx context.Context, db *sql.DB, playlistID int64, dest string, maxBytes int64) (int,error) { return ExportPackagesProfile(ctx,db,playlistID,dest,maxBytes,"complete") }
+
+func ExportPackagesProfile(ctx context.Context, db *sql.DB, playlistID int64, dest string, maxBytes int64, profile string) (int,error) {
  if maxBytes<=0 { maxBytes=10*1024*1024 }
  if maxBytes>10*1024*1024 { return 0,fmt.Errorf("limite máximo permitido: 10 MiB") }
  if filepath.Ext(dest)=="" { dest+=".zip" }
- rows,err:=db.QueryContext(ctx,"SELECT name,url,group_title,raw_extinf,extra_tags FROM streams WHERE playlist_id=? ORDER BY group_title COLLATE NOCASE,position",playlistID)
+ if profile!="complete"&&profile!="light"&&profile!="active"&&profile!="category"{return 0,fmt.Errorf("perfil de exportação inválido")}
+ query:="SELECT name,url,group_title,raw_extinf,extra_tags FROM streams WHERE playlist_id=?"
+ if profile=="active"{query+=" AND EXISTS(SELECT 1 FROM validation_results v WHERE v.stream_id=streams.id AND v.status='ACTIVE')"}
+ query+=" ORDER BY group_title COLLATE NOCASE,position"
+ rows,err:=db.QueryContext(ctx,query,playlistID)
  if err!=nil{return 0,err}
  defer rows.Close()
  zf,err:=os.Create(dest);if err!=nil{return 0,err}
  zw:=zip.NewWriter(zf)
- manifest:=Manifest{PlaylistID:playlistID,GeneratedAt:time.Now().Format(time.RFC3339),MaxBytes:int(maxBytes),Formats:[]string{"m3u","m3u_plus"}}
+ formats:=[]string{"m3u","m3u_plus"};if profile=="light"{formats=[]string{"m3u"}}
+ manifest:=Manifest{PlaylistID:playlistID,GeneratedAt:time.Now().Format(time.RFC3339),MaxBytes:int(maxBytes),Formats:formats}
  type part struct{cat string;simple strings.Builder;plus strings.Builder;entries int;bytes int}
  current:=part{}
  partNumbers:=map[string]int{}
@@ -75,7 +82,9 @@ func ExportPackages(ctx context.Context, db *sql.DB, playlistID int64, dest stri
   partNumbers[current.cat]++
   packageCount++
   base:=fmt.Sprintf("%02d_%s_parte_%02d",packageCount,sanitize(current.cat),partNumbers[current.cat])
-  for _,f:=range []struct{ext,data string}{{"m3u",current.simple.String()},{"m3u_plus",current.plus.String()}}{
+  formatsToWrite:=[]struct{ext,data string}{{"m3u",current.simple.String()}}
+  if profile!="light"{formatsToWrite=append(formatsToWrite,struct{ext,data string}{"m3u_plus",current.plus.String()})}
+  for _,f:=range formatsToWrite{
    name:=base+"."+f.ext
    w,e:=zw.Create(name);if e!=nil{return e}
    if _,e=w.Write([]byte(f.data));e!=nil{return e}
