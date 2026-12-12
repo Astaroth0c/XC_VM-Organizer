@@ -17,7 +17,7 @@ func testDB(t *testing.T) *sql.DB {
  db,err:=sql.Open("sqlite",":memory:")
  if err!=nil{t.Fatal(err)}
  db.SetMaxOpenConns(1)
- _,err=db.Exec(`CREATE TABLE streams(id INTEGER PRIMARY KEY,playlist_id INTEGER,position INTEGER,name TEXT,url TEXT,group_title TEXT,raw_extinf TEXT,extra_tags TEXT)`)
+ _,err=db.Exec(`CREATE TABLE streams(id INTEGER PRIMARY KEY,playlist_id INTEGER,position INTEGER,name TEXT,url TEXT,group_title TEXT,raw_extinf TEXT,extra_tags TEXT); CREATE TABLE validation_results(stream_id INTEGER PRIMARY KEY,status TEXT)`)
  if err!=nil{db.Close();t.Fatal(err)}
  return db
 }
@@ -56,4 +56,33 @@ func TestExportPackagesRemovesPartialFileOnOversizedEntry(t *testing.T) {
  dest:=filepath.Join(t.TempDir(),"oversized.zip")
  if _,err=ExportPackages(t.Context(),db,1,dest,100);err==nil{t.Fatal("esperava erro para entrada acima do limite")}
  if _,err=os.Stat(dest);!os.IsNotExist(err){t.Fatalf("arquivo parcial não foi removido: %v",err)}
+}
+
+
+func TestActiveExportProfileExcludesUnverifiedAndInactive(t *testing.T) {
+ db:=testDB(t);defer db.Close()
+ _,err:=db.Exec(`INSERT INTO streams(id,playlist_id,position,name,url,group_title,raw_extinf) VALUES
+ (1,1,1,'Ativo','https://example.test/active','TV','#EXTINF:-1,Ativo'),
+ (2,1,2,'Inativo','https://example.test/inactive','TV','#EXTINF:-1,Inativo'),
+ (3,1,3,'Pendente','https://example.test/pending','TV','#EXTINF:-1,Pendente');
+ INSERT INTO validation_results(stream_id,status) VALUES(1,'ACTIVE'),(2,'INACTIVE')`)
+ if err!=nil{t.Fatal(err)}
+ dest:=filepath.Join(t.TempDir(),"active.zip")
+ count,err:=ExportPackagesProfile(t.Context(),db,1,dest,1024,"active")
+ if err!=nil{t.Fatal(err)}
+ if count!=1{t.Fatalf("esperava 1 pacote, recebeu %d",count)}
+ zr,err:=zip.OpenReader(dest);if err!=nil{t.Fatal(err)};defer zr.Close()
+ for _,f:=range zr.File{if strings.HasSuffix(f.Name,".m3u"){rc,e:=f.Open();if e!=nil{t.Fatal(e)};b,e:=io.ReadAll(rc);rc.Close();if e!=nil{t.Fatal(e)};data:=string(b);if !strings.Contains(data,"Ativo")||strings.Contains(data,"Inativo")||strings.Contains(data,"Pendente"){t.Fatalf("perfil incluiu canais indevidos: %s",data)}}}
+}
+
+func TestLightExportProfileContainsOnlyM3U(t *testing.T) {
+ db:=testDB(t);defer db.Close()
+ _,err:=db.Exec("INSERT INTO streams(playlist_id,position,name,url,group_title,raw_extinf) VALUES(1,1,'Canal','https://example.test/live','TV','#EXTINF:-1,Canal')")
+ if err!=nil{t.Fatal(err)}
+ dest:=filepath.Join(t.TempDir(),"light.zip")
+ if _,err=ExportPackagesProfile(t.Context(),db,1,dest,1024,"light");err!=nil{t.Fatal(err)}
+ zr,err:=zip.OpenReader(dest);if err!=nil{t.Fatal(err)};defer zr.Close()
+ found:=0
+ for _,f:=range zr.File{if strings.HasSuffix(f.Name,".m3u_plus"){t.Fatal("perfil leve não deveria gerar M3U Plus")};if strings.HasSuffix(f.Name,".m3u"){found++}}
+ if found!=1{t.Fatalf("esperava um M3U, recebeu %d",found)}
 }
