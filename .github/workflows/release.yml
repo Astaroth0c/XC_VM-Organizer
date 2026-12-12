@@ -33,6 +33,10 @@ jobs:
         with:
           node-version: 22
 
+      - name: Resolver dependências e checksums do Go
+        shell: pwsh
+        run: go mod tidy
+
       - name: Executar testes automatizados antes da publicação
         shell: pwsh
         run: |
