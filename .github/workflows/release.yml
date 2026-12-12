@@ -37,6 +37,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path frontend/dist | Out-Null
+          Set-Content -Path frontend/dist/.gitkeep -Value ''
           go test ./...
 
       - name: Instalar Wails
