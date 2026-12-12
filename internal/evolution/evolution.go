@@ -75,6 +75,10 @@ func Init(db *sql.DB) error {
 		pattern TEXT NOT NULL, replacement TEXT NOT NULL DEFAULT '', enabled INTEGER NOT NULL DEFAULT 1,
 		created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 	);
+	CREATE TABLE IF NOT EXISTS playlist_project_settings (
+		playlist_id INTEGER PRIMARY KEY REFERENCES playlists(id) ON DELETE CASCADE,
+		default_export_profile TEXT NOT NULL DEFAULT 'complete', notes TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
 	CREATE TABLE IF NOT EXISTS duplicate_decisions (
 		kind TEXT NOT NULL, match_key TEXT NOT NULL, canonical_stream_id INTEGER NOT NULL,
 		decided_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(kind,match_key)
