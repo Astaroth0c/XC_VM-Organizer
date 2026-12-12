@@ -302,3 +302,12 @@ h1 { margin-bottom: 7px; font: 600 29px 'Space Grotesk'; letter-spacing: -.8px; 
 .footer-note{padding:26px 0 12px;text-align:center;color:#73819a;font-size:10px;letter-spacing:1.2px}
 .footer-note span{padding:0 7px;color:#48cbd2}
 @media(max-width:900px){.dna-bar{grid-template-columns:minmax(80px,1fr) auto}.studio .epg-columns{grid-template-columns:1fr}}
+
+.studio-command{--a:#73d5f1;--b:#143344;--glow:#73d5f133}
+.studio-recovery{--a:#ff987d;--b:#43271f;--glow:#ff987d33}
+.studio-dna{--a:#91c6ff;--b:#1d3150;--glow:#91c6ff33}
+.studio-builder{--a:#c7a2ff;--b:#30264a;--glow:#c7a2ff33}
+.studio-timeline{--a:#f3c56c;--b:#44351d;--glow:#f3c56c33}
+.studio-performance{--a:#72d6b0;--b:#183d35;--glow:#72d6b033}
+.studio-learn{--a:#f39abf;--b:#42283b;--glow:#f39abf33}
+.studio-assist{--a:#a9d77c;--b:#2c3d25;--glow:#a9d77c33}
