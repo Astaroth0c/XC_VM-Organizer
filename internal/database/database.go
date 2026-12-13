@@ -19,6 +19,9 @@ func Open()(*Store,string,error){
  CREATE INDEX IF NOT EXISTS idx_streams_playlist ON streams(playlist_id);CREATE INDEX IF NOT EXISTS idx_streams_group ON streams(playlist_id,group_title);CREATE INDEX IF NOT EXISTS idx_streams_playlist_url ON streams(playlist_id,url);
  CREATE TABLE IF NOT EXISTS import_jobs(id INTEGER PRIMARY KEY,playlist_id INTEGER REFERENCES playlists(id),source_path TEXT NOT NULL,status TEXT NOT NULL,processed_bytes INTEGER NOT NULL DEFAULT 0,imported_streams INTEGER NOT NULL DEFAULT 0,error TEXT NOT NULL DEFAULT '',updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
  CREATE TABLE IF NOT EXISTS validation_results(stream_id INTEGER PRIMARY KEY REFERENCES streams(id) ON DELETE CASCADE,status TEXT NOT NULL,http_status INTEGER NOT NULL DEFAULT 0,detail TEXT NOT NULL DEFAULT '',checked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+ CREATE TABLE IF NOT EXISTS epg_channels(id TEXT PRIMARY KEY,name TEXT NOT NULL DEFAULT '',icon TEXT NOT NULL DEFAULT '');
+ CREATE TABLE IF NOT EXISTS epg_programmes(id INTEGER PRIMARY KEY,channel_id TEXT NOT NULL,start_time TEXT NOT NULL DEFAULT '',stop_time TEXT NOT NULL DEFAULT '',title TEXT NOT NULL,description TEXT NOT NULL DEFAULT '');
+ CREATE INDEX IF NOT EXISTS idx_epg_programmes_channel_start ON epg_programmes(channel_id,start_time);
  CREATE TABLE IF NOT EXISTS package_exports(id INTEGER PRIMARY KEY,playlist_id INTEGER NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,package_count INTEGER NOT NULL,format TEXT NOT NULL,manifest TEXT NOT NULL DEFAULT '');
  CREATE TABLE IF NOT EXISTS stream_edit_batches(id INTEGER PRIMARY KEY,playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,operation TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,undone_at TEXT);
  CREATE TABLE IF NOT EXISTS stream_edit_history(id INTEGER PRIMARY KEY,batch_id INTEGER NOT NULL REFERENCES stream_edit_batches(id) ON DELETE CASCADE,stream_id INTEGER NOT NULL REFERENCES streams(id) ON DELETE CASCADE,field TEXT NOT NULL,old_value TEXT NOT NULL,new_value TEXT NOT NULL);
@@ -26,8 +29,32 @@ func Open()(*Store,string,error){
  CREATE TABLE IF NOT EXISTS playlist_revision_history(id INTEGER PRIMARY KEY,batch_id INTEGER NOT NULL REFERENCES playlist_revision_batches(id) ON DELETE CASCADE,action TEXT NOT NULL,stream_id INTEGER NOT NULL,snapshot TEXT NOT NULL DEFAULT '');`
  if _,e=db.Exec(schema);e!=nil{db.Close();return nil,"",fmt.Errorf("schema SQLite: %w",e)};return &Store{db},path,nil
 }
-type Dashboard struct{Playlists int64 `json:"playlists"`;Streams int64 `json:"streams"`;Groups int64 `json:"groups"`;DatabasePath string `json:"databasePath"`}
-func(s *Store)Dashboard(path string)(Dashboard,error){var d Dashboard;d.DatabasePath=path;for q,p:=range map[string]*int64{"SELECT COUNT(*) FROM playlists":&d.Playlists,"SELECT COUNT(*) FROM streams":&d.Streams,"SELECT COUNT(DISTINCT group_title) FROM streams WHERE group_title<>''":&d.Groups}{if e:=s.DB.QueryRow(q).Scan(p);e!=nil{return d,e}};return d,nil}
+type Dashboard struct{
+ Playlists int64 `json:"playlists"`
+ Streams int64 `json:"streams"`
+ Groups int64 `json:"groups"`
+ Packages int64 `json:"packages"`
+ Active int64 `json:"active"`
+ Inactive int64 `json:"inactive"`
+ Indeterminate int64 `json:"indeterminate"`
+ EPGChannels int64 `json:"epgChannels"`
+ DatabasePath string `json:"databasePath"`
+}
+func(s *Store)Dashboard(path string)(Dashboard,error){
+ var d Dashboard;d.DatabasePath=path
+ queries:=[]struct{q string;v *int64}{
+ {"SELECT COUNT(*) FROM playlists",&d.Playlists},
+ {"SELECT COUNT(*) FROM streams",&d.Streams},
+ {"SELECT COUNT(DISTINCT group_title) FROM streams WHERE group_title<>''",&d.Groups},
+ {"SELECT COALESCE(SUM(package_count),0) FROM package_exports",&d.Packages},
+ {"SELECT COUNT(*) FROM validation_results WHERE status='ACTIVE'",&d.Active},
+ {"SELECT COUNT(*) FROM validation_results WHERE status='INACTIVE'",&d.Inactive},
+ {"SELECT COUNT(*) FROM validation_results WHERE status NOT IN ('ACTIVE','INACTIVE')",&d.Indeterminate},
+ {"SELECT COUNT(*) FROM epg_channels",&d.EPGChannels},
+ }
+ for _,item:=range queries{if e:=s.DB.QueryRow(item.q).Scan(item.v);e!=nil{return d,e}}
+ return d,nil
+}
 type Playlist struct{ID int64 `json:"id"`;Name string `json:"name"`;SourcePath string `json:"sourcePath"`;FileSize int64 `json:"fileSize"`;ImportedAt string `json:"importedAt"`;StreamCount int64 `json:"streamCount"`}
 type Category struct{Title string `json:"title"`;Count int64 `json:"count"`}
 type Stream struct{ID int64 `json:"id"`;Position int `json:"position"`;Name string `json:"name"`;URL string `json:"url"`;GroupTitle string `json:"groupTitle"`;TVGID string `json:"tvgId"`;TVGName string `json:"tvgName"`;TVGLogo string `json:"tvgLogo"`}

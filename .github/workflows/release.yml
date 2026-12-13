@@ -1,0 +1,239 @@
+name: Publicar Releases Windows e Linux
+
+on:
+  push:
+    branches:
+      - feat/intelligence-suite-main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: xcvm-organizer-release
+  cancel-in-progress: false
+
+jobs:
+  windows-package:
+    name: Compilar e empacotar Windows
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Preparar Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Resolver dependências e checksums do Go
+        run: go mod tidy
+
+      - name: Executar testes automatizados
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path frontend/dist | Out-Null
+          Set-Content -Path frontend/dist/.gitkeep -Value ''
+          go test ./...
+
+      - name: Instalar Wails
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.0
+
+      - name: Compilar aplicativo Windows
+        run: wails build -platform windows/amd64 -clean
+
+      - name: Preparar pacote portátil Windows
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-package | Out-Null
+          Copy-Item build/bin/xcvm-organizer.exe release-package/XC_VM-Organizer.exe
+          @'
+          XC_VM Organizer - Windows 64 bits
+
+          VERSÃO PORTÁTIL
+          1. Extraia este ZIP para uma pasta de sua preferência.
+          2. Abra XC_VM-Organizer.exe.
+
+          INSTALADOR
+          Para criar atalhos no Menu Iniciar e na Área de Trabalho, baixe
+          XC_VM-Organizer-Setup.exe na mesma página de Releases.
+
+          DADOS
+          O banco e as configurações ficam na pasta de dados do usuário.
+          Desinstalar o programa não remove essa pasta nem suas playlists.
+          '@ | Set-Content -Encoding UTF8 release-package/LEIA-ME.txt
+          Compress-Archive -Path release-package/XC_VM-Organizer.exe,release-package/LEIA-ME.txt -DestinationPath XC_VM-Organizer-Windows-x64.zip -Force
+
+      - name: Instalar Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Gerar instalador Windows com atalhos
+        shell: pwsh
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=0.1.${{ github.run_number }} build/windows/installer.iss'
+
+      - name: Conferir instalador Windows
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path . -Filter XC_VM-Organizer-Setup.exe -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $installer) { throw 'O instalador não foi localizado.' }
+          Copy-Item $installer.FullName ./XC_VM-Organizer-Setup.exe -Force
+          if ((Get-Item ./XC_VM-Organizer-Setup.exe).Length -lt 1000000) { throw 'Instalador inesperadamente pequeno.' }
+
+      - name: Guardar pacotes Windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcvm-windows-release
+          path: |
+            XC_VM-Organizer-Setup.exe
+            XC_VM-Organizer-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 3
+
+  linux-package:
+    name: Compilar e empacotar Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Instalar dependências nativas do Wails
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
+
+      - name: Preparar Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Resolver dependências e checksums do Go
+        run: go mod tidy
+
+      - name: Executar testes automatizados Linux
+        run: |
+          mkdir -p frontend/dist
+          touch frontend/dist/.gitkeep
+          go test ./...
+
+      - name: Instalar Wails
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.0
+
+      - name: Compilar aplicativo Linux
+        run: wails build -platform linux/amd64 -clean -tags webkit2_41
+
+      - name: Criar pacote portátil e pacote Debian
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="0.1.${{ github.run_number }}"
+          BIN="build/bin/xcvm-organizer"
+          test -s "$BIN"
+
+          mkdir -p dist/portable dist/deb/DEBIAN dist/deb/usr/bin dist/deb/usr/share/applications
+          install -m 0755 "$BIN" dist/portable/XC_VM-Organizer
+          cat > dist/portable/LEIA-ME.txt <<'EOF'
+          XC_VM Organizer - Linux x86_64
+
+          Execute: ./XC_VM-Organizer
+
+          Requisitos: GTK 3 e WebKitGTK 4.1.
+          O banco de dados e as configurações ficam na pasta do usuário.
+          EOF
+          tar -C dist/portable -czf XC_VM-Organizer-Linux-x64.tar.gz .
+
+          install -m 0755 "$BIN" dist/deb/usr/bin/xcvm-organizer
+          cat > dist/deb/DEBIAN/control <<EOF
+          Package: xcvm-organizer
+          Version: ${VERSION}
+          Section: utils
+          Priority: optional
+          Architecture: amd64
+          Depends: libgtk-3-0, libwebkit2gtk-4.1-0
+          Maintainer: Astaroth0c
+          Description: XC_VM Organizer
+           Organizador e analisador de playlists M3U com interface desktop.
+          EOF
+          cat > dist/deb/usr/share/applications/xcvm-organizer.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=XC_VM Organizer
+          Comment=Organizador de playlists M3U
+          Exec=/usr/bin/xcvm-organizer
+          Terminal=false
+          Categories=Utility;
+          EOF
+          dpkg-deb --root-owner-group --build dist/deb XC_VM-Organizer-Linux-x64.deb
+          test -s XC_VM-Organizer-Linux-x64.deb
+          test -s XC_VM-Organizer-Linux-x64.tar.gz
+
+      - name: Guardar pacotes Linux
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcvm-linux-release
+          path: |
+            XC_VM-Organizer-Linux-x64.deb
+            XC_VM-Organizer-Linux-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 3
+
+  publish-release:
+    name: Publicar os quatro downloads
+    needs: [windows-package, linux-package]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar pacote Windows
+        uses: actions/download-artifact@v4
+        with:
+          name: xcvm-windows-release
+          path: dist
+
+      - name: Baixar pacote Linux
+        uses: actions/download-artifact@v4
+        with:
+          name: xcvm-linux-release
+          path: dist
+
+      - name: Publicar versão e downloads
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: XC_VM Organizer 0.1.${{ github.run_number }} - Windows e Linux
+          prerelease: false
+          make_latest: true
+          generate_release_notes: true
+          body: |
+            ## XC_VM Organizer - Windows e Linux x86_64
+
+            ### Windows
+            - **XC_VM-Organizer-Setup.exe:** instalador recomendado, com atalhos no Menu Iniciar e Área de Trabalho.
+            - **XC_VM-Organizer-Windows-x64.zip:** versão portátil.
+
+            ### Linux
+            - **XC_VM-Organizer-Linux-x64.deb:** pacote para distribuições Debian/Ubuntu 64 bits.
+            - **XC_VM-Organizer-Linux-x64.tar.gz:** versão portátil para Linux 64 bits.
+
+            No Linux, são necessários GTK 3 e WebKitGTK 4.1. O pacote Debian declara essas dependências para o gerenciador de pacotes.
+            O banco de dados e as configurações ficam na pasta do usuário e não são removidos ao desinstalar o aplicativo.
+
+            Esta versão inclui organização, comparação, diagnóstico, validação, fontes remotas, regras, backups, PanelX, EPG/XMLTV e Catálogo Inteligente de Canais. Faça backup antes de atualizações importantes.
+          files: |
+            dist/XC_VM-Organizer-Setup.exe
+            dist/XC_VM-Organizer-Windows-x64.zip
+            dist/XC_VM-Organizer-Linux-x64.deb
+            dist/XC_VM-Organizer-Linux-x64.tar.gz
+          fail_on_unmatched_files: true
