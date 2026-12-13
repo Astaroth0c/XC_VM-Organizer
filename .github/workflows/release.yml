@@ -133,7 +133,7 @@ jobs:
         run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.0
 
       - name: Compilar aplicativo Linux
-        run: wails build -platform linux/amd64 -clean
+        run: wails build -platform linux/amd64 -clean -tags webkit2_41
 
       - name: Criar pacote portátil e pacote Debian
         shell: bash
