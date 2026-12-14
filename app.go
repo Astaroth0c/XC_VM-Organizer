@@ -332,3 +332,16 @@ func(a *App)GetEPGSchedule(playlistID int64)([]epg.ScheduleEntry,error){
  if a.store==nil{return nil,fmt.Errorf("banco não inicializado")}
  return epg.Upcoming(a.store.DB,playlistID,time.Now(),100)
 }
+
+func(a *App)SavePanelConnection(c database.PanelConnection)error{
+ if a.store==nil{return fmt.Errorf("banco não inicializado")}
+ return a.store.SavePanelConnection(c)
+}
+func(a *App)GetPanelConnections()([]database.PanelConnection,error){
+ if a.store==nil{return nil,fmt.Errorf("banco não inicializado")}
+ return a.store.PanelConnections()
+}
+func(a *App)GetPanelPublications(playlistID int64)([]database.PanelPublication,error){
+ if a.store==nil{return nil,fmt.Errorf("banco não inicializado")}
+ return a.store.PanelPublications(playlistID)
+}
