@@ -52,7 +52,7 @@ func (s *Store) SavePanelConnection(c PanelConnection) error {
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return errors.New("panel URL must not contain credentials, query parameters, or fragments")
 	}
-	if strings.ContainsAny(c.SecretRef, "\\r\\n") {
+	if strings.ContainsAny(c.SecretRef, "\r\n") {
 		return errors.New("secret reference contains invalid characters")
 	}
 	_, err = s.DB.Exec(`INSERT INTO panel_connections(id,name,kind,base_url,secret_ref,enabled)
