@@ -3,6 +3,7 @@ package database
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 )
 
@@ -44,10 +45,17 @@ func (s *Store) SavePanelConnection(c PanelConnection) error {
 	if c.Kind != "orangexcvm" && c.Kind != "orangenext" {
 		return fmt.Errorf("unsupported panel kind %q", c.Kind)
 	}
-	if !strings.HasPrefix(strings.ToLower(c.BaseURL), "https://") {
-		return errors.New("panel connection must use HTTPS")
+	parsed, err := url.Parse(c.BaseURL)
+	if err != nil || parsed.Host == "" || !strings.EqualFold(parsed.Scheme, "https") {
+		return errors.New("panel connection must use a valid HTTPS URL")
 	}
-	_, err := s.DB.Exec(`INSERT INTO panel_connections(id,name,kind,base_url,secret_ref,enabled)
+	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return errors.New("panel URL must not contain credentials, query parameters, or fragments")
+	}
+	if strings.ContainsAny(c.SecretRef, "\\r\\n") {
+		return errors.New("secret reference contains invalid characters")
+	}
+	_, err = s.DB.Exec(`INSERT INTO panel_connections(id,name,kind,base_url,secret_ref,enabled)
 		VALUES(?,?,?,?,?,?)
 		ON CONFLICT(id) DO UPDATE SET name=excluded.name,kind=excluded.kind,base_url=excluded.base_url,
 		secret_ref=excluded.secret_ref,enabled=excluded.enabled,updated_at=CURRENT_TIMESTAMP`,
