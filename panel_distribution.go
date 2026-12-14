@@ -84,7 +84,3 @@ func (a *App) GetPanelPublicationCounts(playlistID int64) (map[string]int64,erro
 	for rows.Next() { var key string; var n int64; if err=rows.Scan(&key,&n);err!=nil{return nil,err};out[key]=n }
 	return out,rows.Err()
 }
-
-// Keep the database type referenced here so Wails' generated bindings retain
-// the existing connection/publication data contracts.
-var _ = database.PanelConnection{}
