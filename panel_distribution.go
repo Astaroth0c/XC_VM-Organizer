@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 
-	"xcvm-organizer/internal/database"
 	paneladapter "xcvm-organizer/internal/panel"
 )
 
@@ -48,22 +47,19 @@ func (a *App) GetPanelPublicationBatch(playlistID, afterID int64, limit int) (Pa
 		ORDER BY s.id LIMIT ?`, playlistID, afterID, limit+1)
 	if err != nil { return out, err }
 	defer rows.Close()
+	lastIncludedID := afterID
 	for rows.Next() {
 		var rowID int64
 		var stream paneladapter.Stream
 		if err := rows.Scan(&rowID,&stream.Name,&stream.URL,&stream.Category,&stream.TVGID,&stream.TVGName,&stream.Logo); err != nil { return out, err }
-		out.NextAfterID = rowID
 		out.Items = append(out.Items, stream)
+		if len(out.Items) <= limit { lastIncludedID = rowID }
 	}
 	if err := rows.Err(); err != nil { return out, err }
 	if len(out.Items) > limit {
 		out.HasMore = true
 		out.Items = out.Items[:limit]
-		out.NextAfterID = afterID
-		for _, item := range out.Items {
-			var id int64
-			if err := a.store.DB.QueryRow(`SELECT id FROM streams WHERE playlist_id=? AND url=? AND name=? AND group_title=? ORDER BY id LIMIT 1`, playlistID,item.URL,item.Name,item.Category).Scan(&id); err == nil && id > out.NextAfterID { out.NextAfterID = id }
-		}
+		out.NextAfterID = lastIncludedID
 	}
 	if err := paneladapter.ValidateStableIDs(out.Items); err != nil {
 		return PanelPublicationBatch{}, fmt.Errorf("conflito de identidade no lote; nenhum canal foi preparado: %w", err)
