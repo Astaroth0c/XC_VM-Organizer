@@ -1,7 +1,6 @@
 package database
 
 import (
-	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -111,6 +110,3 @@ func (s *Store) AddPublicationItem(publicationID,sourceID,status,destinationID,c
 	return err
 }
 
-// Keep database/sql imported in this package's public surface for test helpers
-// that construct an isolated Store without touching the user's persistent DB.
-var _ *sql.DB
