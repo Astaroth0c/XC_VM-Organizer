@@ -35,6 +35,26 @@ func TestSavePanelConnectionRequiresHTTPS(t *testing.T){
 	if len(rows)!=1||rows[0].BaseURL!="https://panel.example"||rows[0].SecretRef!="os-keyring:panel-next"{t.Fatalf("unexpected saved connection: %#v",rows)}
 }
 
+func TestSavePanelConnectionRejectsUnsafeURLs(t *testing.T) {
+	s := panelTestStore(t)
+	invalid := []string{
+		"https://",
+		"https://user:pass@panel.example",
+		"https://panel.example?api_key=secret",
+		"https://panel.example#fragment",
+		"ftp://panel.example",
+		"not-a-url",
+	}
+	for _, raw := range invalid {
+		t.Run(raw, func(t *testing.T) {
+			err := s.SavePanelConnection(PanelConnection{ID: "bad", Name: "Bad", Kind: "orangexcvm", BaseURL: raw, Enabled: true})
+			if err == nil {
+				t.Fatalf("expected unsafe URL %q to be rejected", raw)
+			}
+		})
+	}
+}
+
 func TestCreatePanelPublicationRequiresConfirmation(t *testing.T){
 	s:=panelTestStore(t)
 	if err:=s.SavePanelConnection(PanelConnection{ID:"next",Name:"Next",Kind:"orangenext",BaseURL:"https://panel.example",Enabled:true});err!=nil{t.Fatal(err)}
