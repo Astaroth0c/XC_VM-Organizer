@@ -1,3 +1,4 @@
+import {startTask,finishTask} from './taskBus';
 import { useEffect,useMemo,useState } from 'react';
 import { GetGlobalCatalogInsights } from '../wailsjs/go/main/App';
 
@@ -10,7 +11,7 @@ export default function GlobalCatalogPanel(){
  const [loading,setLoading]=useState(false);
  const [filter,setFilter]=useState('');
  const [limit,setLimit]=useState(200);
- const load=async()=>{setLoading(true);try{setReport(await GetGlobalCatalogInsights(limit))}catch(e){console.error(e)}finally{setLoading(false)}};
+ const load=async()=>{const task=startTask('Análise do catálogo global','Catálogo Global','Cruza identidades entre todas as playlists');setLoading(true);try{const r=await GetGlobalCatalogInsights(limit);setReport(r);finishTask(task,'completed',r.crossPlaylistGroups.toLocaleString('pt-BR')+' grupos encontrados entre playlists')}catch(e){finishTask(task,'failed',String(e));console.error(e)}finally{setLoading(false)}};
  useEffect(()=>{load()},[limit]);
  const visible=useMemo(()=>report?.groups.filter(g=>(g.displayName+' '+g.matchType+' '+g.categories.join(' ')+' '+g.tvgIds.join(' ')+' '+g.candidates.map(c=>c.playlistName).join(' ')).toLocaleLowerCase().includes(filter.toLocaleLowerCase()))||[],[report,filter]);
  return <section className="data-panel">
