@@ -3,7 +3,7 @@ name: Publicar Releases Windows e Linux
 on:
   push:
     branches:
-      - feat/intelligence-suite-main
+      - feat/panel-distribution-hub
   workflow_dispatch:
 
 permissions:
@@ -47,7 +47,7 @@ jobs:
         run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.0
 
       - name: Compilar aplicativo Windows
-        run: wails build -platform windows/amd64 -clean
+        run: wails build -platform windows/amd64 -clean -ldflags "-X main.appVersion=0.1.${{ github.run_number }}"
 
       - name: Preparar pacote portátil Windows
         shell: pwsh
@@ -133,7 +133,7 @@ jobs:
         run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.0
 
       - name: Compilar aplicativo Linux
-        run: wails build -platform linux/amd64 -clean -tags webkit2_41
+        run: wails build -platform linux/amd64 -clean -tags webkit2_41 -ldflags "-X main.appVersion=0.1.${{ github.run_number }}"
 
       - name: Criar pacote portátil e pacote Debian
         shell: bash
@@ -206,6 +206,12 @@ jobs:
         with:
           name: xcvm-linux-release
           path: dist
+
+      - name: Gerar checksums dos instaladores
+        shell: bash
+        run: |
+          cd dist
+          sha256sum XC_VM-Organizer-Setup.exe > SHA256SUMS.txt
 
       - name: Publicar versão e downloads
         uses: softprops/action-gh-release@v2
