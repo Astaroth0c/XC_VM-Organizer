@@ -67,8 +67,9 @@ func (a *App) GetPanelPublicationBatch(playlistID, afterID int64, limit int) (Pa
 	return out,nil
 }
 
-// ValidatePanelPlaylistIdentities scans ACTIVE records with a bounded-memory cursor.
-// It catches duplicate stable IDs across different batches before any destination is modified.
+// ValidatePanelPlaylistIdentities streams ACTIVE records from SQLite and retains only
+// the compact identity-to-row index needed to detect collisions across publication batches.
+// Run this preflight once before reading publication batches or contacting a destination.
 func (a *App) ValidatePanelPlaylistIdentities(playlistID int64) error {
 	if a.store == nil { return fmt.Errorf("banco de dados não inicializado") }
 	if playlistID <= 0 { return fmt.Errorf("selecione uma playlist válida") }
