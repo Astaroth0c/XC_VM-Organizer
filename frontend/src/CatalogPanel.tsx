@@ -1,3 +1,4 @@
+import {startTask,finishTask} from './taskBus';
 import { useEffect, useState } from 'react';
 import { GetCatalogInsights, SaveCatalogCanonicalChoice, DeleteCatalogCanonicalChoice } from '../wailsjs/go/main/App';
 
@@ -15,9 +16,9 @@ export default function CatalogPanel({playlists,selectedPlaylist,onPlaylistChang
  const [filter,setFilter]=useState('');
  const load=async()=>{
   if(!selectedPlaylist){setReport(null);return}
-  setLoading(true);
-  try{const r=await GetCatalogInsights(selectedPlaylist);setReport(r);setChoices(Object.fromEntries(r.groups.map(g=>[g.key,g.decisionStreamId||g.candidates[0]?.streamId||0])))}
-  catch(e){onMessage('Falha na análise do catálogo: '+String(e))}
+  const task=startTask('Análise de identidade do catálogo','Catálogo','Agrupando canais semelhantes e possíveis duplicidades');setLoading(true);
+  try{const r=await GetCatalogInsights(selectedPlaylist);setReport(r);setChoices(Object.fromEntries(r.groups.map(g=>[g.key,g.decisionStreamId||g.candidates[0]?.streamId||0])));finishTask(task,'completed',r.groups.length.toLocaleString('pt-BR')+' grupos analisados')}
+  catch(e){finishTask(task,'failed',String(e));onMessage('Falha na análise do catálogo: '+String(e))}
   finally{setLoading(false)}
  };
  useEffect(()=>{load()},[selectedPlaylist]);
