@@ -359,3 +359,11 @@ h1 { margin-bottom: 7px; font: 600 29px 'Space Grotesk'; letter-spacing: -.8px; 
 @keyframes processPulse{50%{opacity:.45}}
 @keyframes processSlide{0%{transform:translateX(-110%)}100%{transform:translateX(310%)}}
 @media(max-width:650px){.process-center{padding:15px}.process-center-head{align-items:flex-start;flex-direction:column}.process-item{grid-template-columns:28px minmax(0,1fr)}.process-item time{grid-column:2}.process-title-row{align-items:flex-start;flex-direction:column;gap:4px}}
+
+
+/* Automatic application updates */
+.update-card{display:flex;align-items:center;justify-content:space-between;gap:22px;margin:22px 0;padding:22px 24px;border:1px solid rgba(91,170,190,.22);border-radius:16px;background:linear-gradient(115deg,rgba(24,43,62,.96),rgba(20,54,68,.78));}
+.update-card.update-available{border-color:rgba(67,205,154,.55);box-shadow:0 0 0 1px rgba(67,205,154,.08) inset;}
+.update-card-copy{min-width:0}.update-card-copy h2{margin:7px 0 5px;font-size:18px;color:var(--text-primary,#f1f5f9)}.update-card-copy p{margin:0;color:var(--text-muted,#9aabba);font-size:13px;line-height:1.5}
+.update-card-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;flex-shrink:0}
+@media(max-width:760px){.update-card{align-items:flex-start;flex-direction:column}.update-card-actions{justify-content:flex-start;width:100%}}
