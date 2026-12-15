@@ -34,6 +34,26 @@ jobs:
       - name: Run Go core tests
         run: go test ./...
 
+  frontend-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: TypeScript and Vite production build
+        run: npm run build
+
   windows-app-build:
     runs-on: windows-latest
     timeout-minutes: 20
