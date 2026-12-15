@@ -21,7 +21,9 @@ func StableSourceID(s Stream) (string, error) {
 	tvg := normalizeIdentity(s.TVGID)
 	key := ""
 	if tvg != "" {
-		key = "tvg:" + tvg
+		// A single EPG identifier is often shared by SD/HD or regional variants.
+		// Include the normalized display name to keep those entries distinct.
+		key = "tvg:" + tvg + ":name:" + name
 	} else {
 		category := normalizeIdentity(s.Category)
 		if category == "" { return "", errors.New("stream category and TVG ID are empty") }
