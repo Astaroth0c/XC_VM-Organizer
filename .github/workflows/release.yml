@@ -242,4 +242,5 @@ jobs:
             dist/XC_VM-Organizer-Windows-x64.zip
             dist/XC_VM-Organizer-Linux-x64.deb
             dist/XC_VM-Organizer-Linux-x64.tar.gz
+            dist/SHA256SUMS.txt
           fail_on_unmatched_files: true
