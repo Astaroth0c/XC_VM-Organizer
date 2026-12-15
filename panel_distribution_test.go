@@ -56,3 +56,23 @@ func TestPanelPublicationCountsIncludesUnchecked(t *testing.T) {
 		t.Fatalf("unexpected counts: %#v",counts)
 	}
 }
+
+func TestPanelPublicationCountsRejectsIdentityCollisionAcrossPages(t *testing.T) {
+	a := newPanelBatchTestApp(t)
+	if _, err := a.store.DB.Exec(`INSERT INTO streams(id,playlist_id,name,url,group_title,tvg_id)
+		VALUES(5,7,'Canal A','https://different.example/live','Brasil','a.br');
+		INSERT INTO validation_results(stream_id,status) VALUES(5,'ACTIVE')`); err != nil { t.Fatal(err) }
+	if _, err := a.GetPanelPublicationCounts(7); err == nil {
+		t.Fatal("expected playlist-wide identity collision to block publication preflight")
+	}
+}
+
+func TestPanelPlaylistIdentityValidationIgnoresInactiveDuplicates(t *testing.T) {
+	a := newPanelBatchTestApp(t)
+	if _, err := a.store.DB.Exec(`INSERT INTO streams(id,playlist_id,name,url,group_title,tvg_id)
+		VALUES(5,7,'Canal A','https://different.example/live','Brasil','a.br');
+		INSERT INTO validation_results(stream_id,status) VALUES(5,'INACTIVE')`); err != nil { t.Fatal(err) }
+	if err := a.ValidatePanelPlaylistIdentities(7); err != nil {
+		t.Fatalf("inactive duplicate must not block active catalog publication: %v", err)
+	}
+}
