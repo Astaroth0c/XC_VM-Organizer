@@ -67,6 +67,31 @@ func (a *App) GetPanelPublicationBatch(playlistID, afterID int64, limit int) (Pa
 	return out,nil
 }
 
+// ValidatePanelPlaylistIdentities scans ACTIVE records with a bounded-memory cursor.
+// It catches duplicate stable IDs across different batches before any destination is modified.
+func (a *App) ValidatePanelPlaylistIdentities(playlistID int64) error {
+	if a.store == nil { return fmt.Errorf("banco de dados não inicializado") }
+	if playlistID <= 0 { return fmt.Errorf("selecione uma playlist válida") }
+	rows, err := a.store.DB.Query(`SELECT s.id,s.name,s.group_title,s.tvg_id
+		FROM streams s JOIN validation_results vr ON vr.stream_id=s.id
+		WHERE s.playlist_id=? AND vr.status='ACTIVE' ORDER BY s.id`, playlistID)
+	if err != nil { return err }
+	defer rows.Close()
+	seen := make(map[string]int64)
+	for rows.Next() {
+		var rowID int64
+		var stream paneladapter.Stream
+		if err := rows.Scan(&rowID,&stream.Name,&stream.Category,&stream.TVGID); err != nil { return err }
+		sourceID, err := paneladapter.StableSourceID(stream)
+		if err != nil { return fmt.Errorf("canal local %d: %w", rowID, err) }
+		if previous, ok := seen[sourceID]; ok {
+			return fmt.Errorf("identidade duplicada entre os canais locais %d e %d (%s); corrija a lista antes de publicar", previous, rowID, sourceID)
+		}
+		seen[sourceID] = rowID
+	}
+	return rows.Err()
+}
+
 // GetPanelPublicationCounts provides the preflight totals before a publication.
 func (a *App) GetPanelPublicationCounts(playlistID int64) (map[string]int64,error) {
 	if a.store == nil { return nil, fmt.Errorf("banco de dados não inicializado") }
