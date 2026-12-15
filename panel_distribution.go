@@ -96,6 +96,7 @@ func (a *App) ValidatePanelPlaylistIdentities(playlistID int64) error {
 func (a *App) GetPanelPublicationCounts(playlistID int64) (map[string]int64,error) {
 	if a.store == nil { return nil, fmt.Errorf("banco de dados não inicializado") }
 	if playlistID <= 0 { return nil, fmt.Errorf("selecione uma playlist válida") }
+	if err := a.ValidatePanelPlaylistIdentities(playlistID); err != nil { return nil, err }
 	out := map[string]int64{"active":0,"inactive":0,"indeterminate":0,"unchecked":0}
 	rows,err := a.store.DB.Query(`SELECT CASE
 		WHEN vr.status='ACTIVE' THEN 'active'
