@@ -27,7 +27,8 @@ export default function IntelligenceStudio({page,playlists,selectedPlaylist,onMe
    if(page==='EPG Intelligence'){const [e,c,s]=await Promise.all([GetEPGSummary(selectedPlaylist),GetEPGChannels(selectedPlaylist),GetEPGSchedule(selectedPlaylist)]);setEpg(e);setEpgRows(c||[]);setSchedule(s||[])}
    if(page==='Laboratório de regras'){setRules(await GetOrganizerRules())}
    if(page==='Modo Auditoria'&&base&&candidate&&base!==candidate)setReport(await ComparePlaylists(base,candidate));
-  }catch(e){finishTask(task,'failed',String(e));onMessage('Falha ao carregar '+page+': '+String(e))}finally{finishTask(task,'completed','Dados da aba atualizados');setBusy(false)}
+  finishTask(task,'completed','Dados da aba atualizados');
+  }catch(e){finishTask(task,'failed',String(e));onMessage('Falha ao carregar '+page+': '+String(e))}finally{setBusy(false)}
  };
  useEffect(()=>{if(page==='Modo Auditoria'&&playlists.length>=2){setBase(playlists[1].id);setCandidate(playlists[0].id)}},[page,playlists]);
  useEffect(()=>{load();},[page,selectedPlaylist]);
