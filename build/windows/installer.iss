@@ -16,6 +16,8 @@ OutputBaseFilename=XC_VM-Organizer-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+CloseApplications=force
+RestartApplications=no
 UninstallDisplayIcon={app}\xcvm-organizer.exe
 ArchitecturesInstallIn64BitMode=x64
 ArchitecturesAllowed=x64
@@ -34,4 +36,4 @@ Name: "{autoprograms}\XC_VM Organizer"; Filename: "{app}\xcvm-organizer.exe"; Wo
 Name: "{autodesktop}\XC_VM Organizer"; Filename: "{app}\xcvm-organizer.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\xcvm-organizer.exe"; Description: "Abrir XC_VM Organizer"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\xcvm-organizer.exe"; Description: "Abrir XC_VM Organizer"; Flags: nowait
